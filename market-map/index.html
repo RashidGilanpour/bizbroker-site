@@ -92,6 +92,8 @@ table.tc td{padding:6px 4px;border-bottom:1px solid #f0eee8;vertical-align:middl
 table.tc .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 @media (max-width:1400px){#app{grid-template-columns:440px 1fr 360px}}
 @media (max-width:1100px){#app{grid-template-columns:400px 1fr}#right{display:none}}
+#go{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;letter-spacing:.02em;padding:14px;background:linear-gradient(135deg,#d2642a,#b4481a);box-shadow:0 8px 18px -8px rgba(194,86,31,.75)}
+#go .ico{font-size:11px;opacity:.9}#go:hover{filter:brightness(1.06);box-shadow:0 10px 22px -8px rgba(194,86,31,.85)}
 .card.shade{background:linear-gradient(180deg,#fff7ef,#fffaf5);border-color:#efd3bd}
 .card.shade h3{color:#8a3a10}.card.shade h3 .num{background:var(--accent)}
 .card.shade select{border-color:#ecc9ad;background-color:#fff}
@@ -157,15 +159,29 @@ button{letter-spacing:.005em}
     </div>
     </div>
 
-    <div class="card"><h3><span class="num">2</span>Data &amp; filters</h3>
+    <div class="card"><h3><span class="num">2</span>Data Source</h3>
     <label>Data source</label>
     <select id="source" style="display:none"><option value="census" selected>Census</option><option value="fsq">Foursquare</option></select>
     <div class="seg" id="sourceSeg">
       <button type="button" data-v="census" class="on"><b>Census ZBP</b><small>Official counts<br>Employer firms, 18-month lag</small></button>
       <button type="button" data-v="fsq"><b>Foursquare</b><small>Current listings<br>All storefronts, monthly refresh</small></button>
     </div>
+    <button id="go"><span class="ico">&#9654;</span>Load Map</button>
+    </div>
 
-
+    <div class="card shade"><h3><span class="num">3</span>Filters &amp; Shading <span class="hint" style="text-transform:none;letter-spacing:0;font-weight:500">any change redraws the map</span></h3>
+    <label for="metric">Shade ZIPs by</label>
+    <select id="metric">
+      <option value="estab" selected>Businesses (count)</option>
+      <option value="perk">Businesses per 1,000 residents</option>
+      <option value="persqmi">Businesses per square mile</option>
+      <option value="emp">Employees (count)</option>
+      <option value="avgpay">Avg annual payroll per employee ($)</option>
+      <option value="opened12" class="fsqOnly" hidden>Opened in last 12 months</option>
+      <option value="closed12" class="fsqOnly" hidden>Closed in last 12 months</option>
+      <option value="net12" class="fsqOnly" hidden>Net change, last 12 months (opened − closed)</option>
+      <option value="churn" class="fsqOnly" hidden>Churn % (closed ÷ open)</option>
+    </select>
     <div id="countCard" class="sub-sec"><div class="sec-h"><span class="tag">Census</span>Industry &amp; size</div>
     <label for="year">Data year</label>
     <select id="year">
@@ -206,13 +222,15 @@ button{letter-spacing:.005em}
       <label><input type="checkbox" value="260"> 1,000+</label>
     </div>
     </div>
-
     <div id="fsqWrap" class="sub-sec" style="display:none"><div class="sec-h"><span class="tag fsq">Foursquare</span>Category</div>
     <div id="fsqInfo" class="hint" style="margin:8px 0 0"></div>
     <div id="fsqFallback" style="display:none">
       <label for="fsqFile">Counts file <span class="hint">couldn't load from the site, pick it manually</span></label>
       <input type="file" id="fsqFile" accept=".json,application/json">
     </div>
+
+
+
     <label for="fsqCat">Category</label>
     <select id="fsqCat"><option value="ALL">All categories</option></select>
     <label for="fsqText">Or type a category <span class="hint">matches any category containing the text</span></label>
@@ -222,23 +240,7 @@ button{letter-spacing:.005em}
 
     </div>
 
-    <div class="card shade"><h3><span class="num">3</span>Shade</h3>
-    <label for="metric">Shade ZIPs by <span class="hint">changes redraw the map instantly</span></label>
-    <select id="metric">
-      <option value="estab" selected>Businesses (count)</option>
-      <option value="perk">Businesses per 1,000 residents</option>
-      <option value="persqmi">Businesses per square mile</option>
-      <option value="emp">Employees (count)</option>
-      <option value="avgpay">Avg annual payroll per employee ($)</option>
-      <option value="opened12" class="fsqOnly" hidden>Opened in last 12 months</option>
-      <option value="closed12" class="fsqOnly" hidden>Closed in last 12 months</option>
-      <option value="net12" class="fsqOnly" hidden>Net change, last 12 months (opened − closed)</option>
-      <option value="churn" class="fsqOnly" hidden>Churn % (closed ÷ open)</option>
-    </select>
-    </div>
-
     <div class="actions">
-      <button id="go">Load map</button>
       <div class="exp"><button id="csvBtn" disabled>Download CSV</button><button id="pngBtn" disabled>Save map as PNG</button></div>
     </div>
     <div id="status"></div>
@@ -410,7 +412,36 @@ async function lookupCities(zips){
   await Promise.all(Array.from({length:8},worker));
   try{localStorage.setItem('zipCity',JSON.stringify(zipCity));}catch(e){}
 }
-const zipLabel = z => zipCity[z] ? `ZIP ${z} (${zipCity[z]})` : `ZIP ${z}`;
+const zipPlace={};   // zip -> Census place / CDP / county subdivision name at the ZIP's center
+const placeCache={};
+async function fetchPlaces(bb,layer,generalize){
+  const ck=layer+'|'+bb.map(x=>x.toFixed(3)).join(',');
+  if(placeCache[ck]) return placeCache[ck];
+  const base=`https://tigerweb.geo.census.gov/arcgis/rest/services/Census2020/tigerWMS_Census2020/MapServer/${layer}/query`;
+  let offset=0, feats=[];
+  while(true){
+    const p=new URLSearchParams({where:'1=1',geometry:bb.join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',
+      outFields:'NAME,LSADC',outSR:'4326',f:'geojson',resultOffset:String(offset),resultRecordCount:'1000',geometryPrecision:'4',maxAllowableOffset:generalize?'0.003':'0.001'});
+    const r=await fetch(base+'?'+p.toString()); if(!r.ok) break;
+    const g=await r.json(); feats=feats.concat((g.features||[]).filter(f=>f.geometry));
+    if(!(g.features&&g.features.length===1000)||offset>10000) break; offset+=1000;
+  }
+  return placeCache[ck]=feats;
+}
+async function tagPlaces(zctas,generalize){
+  const bb=[180,90,-180,-90]; zctas.forEach(f=>{const b=bboxOf(f.geometry);bb[0]=Math.min(bb[0],b[0]);bb[1]=Math.min(bb[1],b[1]);bb[2]=Math.max(bb[2],b[2]);bb[3]=Math.max(bb[3],b[3]);});
+  setStatus('Looking up city and township boundaries…');
+  let inc=[],cdp=[],sub=[];
+  try{ [inc,cdp,sub]=await Promise.all([fetchPlaces(bb,26,generalize),fetchPlaces(bb,28,generalize),fetchPlaces(bb,20,generalize)]); }catch(e){ console.warn('places lookup failed',e); return; }
+  const layers=[inc,cdp,sub];
+  zctas.forEach(f=>{
+    if(zipPlace[f.id]) return;
+    const lat=+f.properties.INTPTLAT,lon=+f.properties.INTPTLON; const pt=(isFinite(lat)&&isFinite(lon))?[lon,lat]:centroidOf(f.geometry);
+    for(const L of layers){ const hit=L.find(pf=>pointInGeom(pt,pf.geometry)); if(hit){ zipPlace[f.id]=hit.properties.NAME; return; } }
+  });
+}
+function placeLabel(z){ const usps=zipCity[z]||'', pl=zipPlace[z]||''; if(!usps&&!pl) return ''; if(!pl||pl.toLowerCase()===usps.toLowerCase()) return usps||pl; if(!usps) return pl; return `${usps} · ${pl}`; }
+const zipLabel = z => { const l=placeLabel(z); return l ? `ZIP ${z} (${l})` : `ZIP ${z}`; };
 
 // ---------- Foursquare Open Places counts (pre-aggregated JSON: [{zip,cat,open,opened12,closed12}]) ----------
 let fsqRows=null, fsqMeta={};
@@ -510,6 +541,7 @@ async function run(){
       feats = await fetchZCTAs(area, !countyFips || countyFips.length>4);
       if(!feats.length) throw new Error('No ZIP boundaries returned for that area.');
       await lookupCities(feats.map(f=>f.id));
+      await tagPlaces(feats, !countyFips || countyFips.length>4);
       feats.forEach(f=>{f.properties.name=zipLabel(f.id); if(cbp[f.id]) cbp[f.id].name=zipLabel(f.id);});
     } else {
       setStatus('Fetching County Business Patterns data…');
@@ -529,7 +561,8 @@ async function run(){
       style: f=>{const x=data.find(y=>y.f===f);return {weight:.6,color:'#ffffff',fillOpacity:.82,fillColor:colorFor(x.v,breaks)};},
       onEachFeature:(f,l)=>{const x=data.find(y=>y.f===f);const d=x.d;
         const name=(d&&d.name)||(res==='zip'?f.properties.name:f.properties.name+' County');
-        l.bindTooltip(`<div class="tip"><b>${name}</b><br>${metricLabel}: <b>${metric==='avgpay'?'$'+fmt(x.v):fmt1(x.v)}</b><br>${d&&d.opened12!=null?`Open businesses: ${fmt(d.estab)}<br>Opened last 12 mo: ${fmt(d.opened12)} · Closed: ${fmt(d.closed12)}`:`Establishments: ${d?fmt(d.estab):'suppressed / n.a.'}<br>Employees: ${d?fmt(d.emp):'-'}<br>Annual payroll: ${d?'$'+fmt(d.pay):'-'}`}<br>Population (ACS 2023): ${fmt(x.p)}</div>`,{sticky:true});
+        const showMetric = metric!=='estab';
+        l.bindTooltip(`<div class="tip"><b>${name}</b>${f.properties.county?`<br><span style="color:var(--muted)">${f.properties.county} County</span>`:''}${showMetric?`<br>${metricLabel}: <b>${metric==='avgpay'?'$'+fmt(x.v):fmt1(x.v)}</b>`:''}<br>${d&&d.opened12!=null?`Open businesses: ${fmt(d.estab)}<br>Opened last 12 mo: ${fmt(d.opened12)} · Closed: ${fmt(d.closed12)}`:`Establishments: ${d?fmt(d.estab):'suppressed / n.a.'}<br>Employees: ${d?fmt(d.emp):'-'}<br>Annual payroll: ${d?'$'+fmt(d.pay):'-'}`}<br>Population (ACS 2023): ${fmt(x.p)}</div>`,{sticky:true});
         l.on('mouseover',()=>l.setStyle({weight:2,color:'#1d1b17'}));l.on('mouseout',()=>layer.resetStyle(l));l.on('click',()=>map.fitBounds(l.getBounds(),{padding:[20,20]}));}
     }).addTo(map);
     if(statesLayer) statesLayer.bringToFront();
@@ -587,7 +620,10 @@ function renderTop(data,metric,label){const el=document.getElementById('top');co
   el.querySelectorAll('li').forEach(li=>li.onclick=()=>{const x=top[+li.dataset.i];layer.eachLayer(l=>{if(l.feature===x.f){map.fitBounds(l.getBounds(),{padding:[20,20]});l.openTooltip(l.getBounds().getCenter());}});});}
 
 document.getElementById('go').onclick=run;
-document.getElementById('metric').addEventListener('change',()=>{ if(lastRun && !document.getElementById('go').disabled) run(); });
+const autoReload=()=>{ if(lastRun && !document.getElementById('go').disabled) run(); };
+['metric','year','sector','fsqCat'].forEach(id=>document.getElementById(id).addEventListener('change',autoReload));
+document.querySelectorAll('#sizes input').forEach(i=>i.addEventListener('change',autoReload));
+let typeTimer=null; ['naics','fsqText'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{clearTimeout(typeTimer);typeTimer=setTimeout(autoReload,700);}));
 
 // ---------- Territory overlays ----------
 map.createPane('territory'); map.getPane('territory').style.zIndex=450; map.getPane('territory').style.pointerEvents='none';
@@ -660,10 +696,10 @@ function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.
 document.getElementById('csvBtn').onclick=()=>{
   if(!lastRun)return;const {data,metric,metricLabel,naics,year}=lastRun;
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const head=['ZIP','City','County','Establishments','Employees','Annual payroll ($)','Population (ACS 2023)','Sq mi','Estab per 1k residents','Estab per sq mi','Avg payroll per employee ($)',metricLabel];
-  const rows=data.map(x=>{const d=x.d||{};const z=x.f.id;return [z,zipCity[z]||'',x.f.properties.county||'',x.d?d.estab:'',x.d?d.emp:'',x.d?Math.round(d.pay):'',x.p||'',x.f.properties.sqmi.toFixed(2),
+  const head=['ZIP','City (USPS)','Place (Census)','County','Establishments','Employees','Annual payroll ($)','Population (ACS 2023)','Sq mi','Estab per 1k residents','Estab per sq mi','Avg payroll per employee ($)',metricLabel];
+  const rows=data.map(x=>{const d=x.d||{};const z=x.f.id;return [z,zipCity[z]||'',zipPlace[z]||'',x.f.properties.county||'',x.d?d.estab:'',x.d?d.emp:'',x.d?Math.round(d.pay):'',x.p||'',x.f.properties.sqmi.toFixed(2),
     (x.d&&x.p)?(d.estab/x.p*1000).toFixed(2):'',x.d?(d.estab/x.f.properties.sqmi).toFixed(2):'',(x.d&&d.emp)?Math.round(d.pay/d.emp):'',x.v==null?'':(metric==='avgpay'?Math.round(x.v):+x.v.toFixed(2))];});
-  rows.sort((a,b)=>(b[3]||0)-(a[3]||0));
+  rows.sort((a,b)=>(b[4]||0)-(a[4]||0));
   const csv=[head,...rows].map(r=>r.map(q).join(',')).join('\r\n');
   downloadBlob(new Blob(['\ufeff'+csv],{type:'text/csv'}),`zip-business-density-${lastRun.state}-${naics}-${year}.csv`);
 };
