@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.1.0/turf.min.js"></script>
 <style>
 :root{--bg:#f6f4ef;--panel:#ffffff;--ink:#1d1b17;--muted:#6b665c;--line:#e3dfd6;--accent:#b4531f;--accent2:#1f4e79}
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
@@ -107,6 +108,22 @@ button:disabled{opacity:.55;cursor:wait}
     <div id="status"></div>
     <style>.exp{display:flex;gap:8px;margin-top:8px}.exp button{margin:0;padding:8px;font-size:12px;background:var(--accent2)}</style>
     <div class="exp"><button id="csvBtn" disabled>Download CSV</button><button id="pngBtn" disabled>Save map as PNG</button></div>
+
+    <style>#terr{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}#terr h3{font-size:12px;margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+    #terrZips{height:70px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+    .trow{display:flex;gap:6px;margin-top:6px}.trow input[type=text]{flex:1}.trow input[type=color]{width:38px;padding:2px;height:34px}
+    #terr button.add{background:var(--accent2);padding:9px;font-size:13px;margin-top:8px}
+    #terrList{margin-top:10px;font-size:12px}.titem{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line)}
+    .titem input[type=checkbox]{width:auto;margin:0}.titem .sw{width:14px;height:14px;border-radius:3px;border:2px solid}.titem .nm{flex:1;cursor:pointer}.titem .nm small{display:block;color:var(--muted)}
+    .titem .x{color:#a3261b;cursor:pointer;font-weight:700;padding:0 4px}</style>
+    <div id="terr">
+      <h3>Territory overlays</h3>
+      <p class="sub" style="margin-bottom:6px">Paste ZIP codes (any format — commas, spaces, lines, or a whole spreadsheet column). Each territory draws as an outline you can toggle.</p>
+      <textarea id="terrZips" placeholder="92801, 92802 92804&#10;92805&#10;..."></textarea>
+      <div class="trow"><input type="text" id="terrName" placeholder="Territory name (e.g. OC North package)"><input type="color" id="terrColor" value="#1f4e79"></div>
+      <button class="add" id="terrAdd">Add territory</button>
+      <div id="terrList"></div>
+    </div>
     <div id="legend"></div>
     <div id="top"></div>
     <p class="small">Source: U.S. Census Bureau, County Business Patterns / ZIP Business Patterns (api.census.gov); ZIP boundaries are 2020 ZCTAs from Census TIGERweb. Population from ACS 5-year estimates. Areas with suppressed or missing data are shown in gray. CBP/ZBP exclude most self-employed/non-employer businesses, government, and farms. ZIP-level counts for narrow NAICS codes are often suppressed.</p>
@@ -229,7 +246,7 @@ async function fetchZCTAs(areaFeatures,generalize){
     if(!(g.features&&g.features.length===1000)) break; offset+=1000; if(offset>20000) break;
   }
   const keep=feats.filter(f=>{if(!f.geometry)return false;const lat=+f.properties.INTPTLAT,lon=+f.properties.INTPTLON;const pt=(isFinite(lat)&&isFinite(lon))?[lon,lat]:centroidOf(f.geometry);const a=areaFeatures.find(a=>pointInGeom(pt,a.geometry));if(a)f.properties.county=a.properties.name;return !!a;});
-  keep.forEach(f=>{f.id=f.properties.ZCTA5;f.properties.name='ZIP '+f.properties.ZCTA5;f.properties.sqmi=geoAreaSqMi(f.geometry);});
+  keep.forEach(f=>{f.id=f.properties.ZCTA5;f.properties.name='ZIP '+f.properties.ZCTA5;f.properties.sqmi=geoAreaSqMi(f.geometry);zctaGeom[f.id]=f;});
   return keep;
 }
 
@@ -295,6 +312,7 @@ async function run(){
     renderLegend(breaks,metric); renderTop(data,metric,metricLabel);
     lastRun={data,metric,metricLabel,naics,year,state,sizes:[...document.querySelectorAll('#sizes input:checked')].map(i=>i.parentNode.textContent.trim()),breaks};
     document.getElementById('csvBtn').disabled=false; document.getElementById('pngBtn').disabled=false;
+    redrawTerritories();
     const have=data.filter(x=>x.d).length;
     setStatus(`${have.toLocaleString()} of ${data.length.toLocaleString()} ${res==='zip'?'ZIPs':'counties'} with data · NAICS ${naics} · ${res==='zip'?'ZBP':'CBP'} ${year}`);
   }catch(e){console.error(e);setStatus(e.message,true);}
@@ -309,6 +327,63 @@ function renderTop(data,metric,label){const el=document.getElementById('top');co
   el.querySelectorAll('li').forEach(li=>li.onclick=()=>{const x=top[+li.dataset.i];layer.eachLayer(l=>{if(l.feature===x.f){map.fitBounds(l.getBounds(),{padding:[20,20]});l.openTooltip(l.getBounds().getCenter());}});});}
 
 document.getElementById('go').onclick=run;
+
+// ---------- Territory overlays ----------
+map.createPane('territory'); map.getPane('territory').style.zIndex=450;
+const terrRenderer=L.canvas({pane:'territory'});
+const zctaGeom={};           // zip -> GeoJSON feature (geometry cache, filled by county loads and by-ID fetches)
+let territories=[]; try{territories=JSON.parse(localStorage.getItem('territories')||'[]');}catch(e){}
+const terrLayers={};
+function saveTerr(){try{localStorage.setItem('territories',JSON.stringify(territories));}catch(e){}}
+function parseZips(txt){return [...new Set((txt.match(/\b\d{5}\b/g)||[]))];}
+async function fetchZCTAsByIds(zips){
+  const need=zips.filter(z=>!zctaGeom[z]); if(!need.length) return;
+  const base='https://tigerweb.geo.census.gov/arcgis/rest/services/Census2020/tigerWMS_Census2020/MapServer/84/query';
+  for(let i=0;i<need.length;i+=80){
+    const chunk=need.slice(i,i+80);
+    const p=new URLSearchParams({where:`ZCTA5 IN (${chunk.map(z=>"'"+z+"'").join(',')})`,outFields:'ZCTA5',outSR:'4326',f:'geojson',geometryPrecision:'5',maxAllowableOffset:'0.0004'});
+    const r=await fetch(base+'?'+p.toString()); if(!r.ok) throw new Error('TIGERweb '+r.status);
+    const g=await r.json(); (g.features||[]).forEach(f=>{if(f.geometry){f.id=f.properties.ZCTA5;zctaGeom[f.id]=f;}});
+  }
+}
+function territoryStats(t){
+  if(!lastRun) return '';
+  let estab=0,emp=0,n=0; lastRun.data.forEach(x=>{if(t.zips.includes(x.f.id)&&x.d){estab+=x.d.estab;emp+=x.d.emp;n++;}});
+  return n?`${fmt(estab)} establishments · ${fmt(emp)} employees in ${n} loaded ZIPs`:'no loaded ZIPs in current view';
+}
+async function drawTerritory(t){
+  if(terrLayers[t.id]){map.removeLayer(terrLayers[t.id]);delete terrLayers[t.id];}
+  if(!t.on) return;
+  try{ await fetchZCTAsByIds(t.zips); }catch(e){ setStatus('Territory boundaries: '+e.message,true); return; }
+  const feats=t.zips.map(z=>zctaGeom[z]).filter(Boolean); t.missing=t.zips.filter(z=>!zctaGeom[z]);
+  if(!feats.length) return;
+  let shape;
+  try{ shape = feats.length===1 ? feats[0] : turf.union(turf.featureCollection(feats.map(f=>turf.feature(f.geometry)))); }
+  catch(e){ shape = turf.featureCollection(feats.map(f=>turf.feature(f.geometry))); }   // fallback: individual outlines
+  // non-interactive so ZIP hover/click underneath still works; stats live in the sidebar list
+  const layer=L.geoJSON(shape,{pane:'territory',renderer:terrRenderer,interactive:false,
+    style:{color:t.color,weight:3.5,opacity:.95,fillColor:t.color,fillOpacity:.05}});
+  layer.addTo(map); terrLayers[t.id]=layer;
+}
+function renderTerrList(){
+  const el=document.getElementById('terrList');
+  el.innerHTML=territories.map(t=>`<div class="titem" data-id="${t.id}"><input type="checkbox" ${t.on?'checked':''} title="Show / hide"><span class="sw" style="border-color:${t.color};background:${t.color}22"></span>
+    <span class="nm" title="Click to zoom">${t.name}<small>${t.zips.length} ZIPs${t.missing&&t.missing.length?` · ${t.missing.length} not found`:''}${lastRun?' · '+territoryStats(t):''}</small></span><span class="x" title="Remove">×</span></div>`).join('');
+  el.querySelectorAll('.titem').forEach(row=>{const t=territories.find(x=>x.id===row.dataset.id);
+    row.querySelector('input').onchange=e=>{t.on=e.target.checked;saveTerr();drawTerritory(t);};
+    row.querySelector('.nm').onclick=()=>{const l=terrLayers[t.id];if(l)map.fitBounds(l.getBounds(),{padding:[20,20]});};
+    row.querySelector('.x').onclick=()=>{if(terrLayers[t.id])map.removeLayer(terrLayers[t.id]);delete terrLayers[t.id];territories=territories.filter(x=>x!==t);saveTerr();renderTerrList();};});
+}
+document.getElementById('terrAdd').onclick=async()=>{
+  const zips=parseZips(document.getElementById('terrZips').value); if(!zips.length){setStatus('No 5-digit ZIP codes found in the box.',true);return;}
+  const name=document.getElementById('terrName').value.trim()||`Territory ${territories.length+1}`;
+  const t={id:String(Date.now()),name,color:document.getElementById('terrColor').value,zips,on:true,missing:[]};
+  territories.push(t); saveTerr(); document.getElementById('terrZips').value=''; document.getElementById('terrName').value='';
+  setStatus(`Drawing ${name} (${zips.length} ZIPs)…`); await drawTerritory(t); renderTerrList(); setStatus(`${name}: ${zips.length} ZIPs${t.missing.length?', '+t.missing.length+' not found: '+t.missing.slice(0,8).join(', '):''}`);
+  const l=terrLayers[t.id]; if(l&&!lastRun) map.fitBounds(l.getBounds(),{padding:[20,20]});
+};
+async function redrawTerritories(){for(const t of territories){await drawTerritory(t);} renderTerrList();}
+loadCounties().then(redrawTerritories).catch(()=>{});
 
 // ---------- Export ----------
 function stateName(fips){const s=STATES.find(x=>x[0]===fips);return s?s[1]:fips;}
@@ -339,6 +414,7 @@ document.getElementById('pngBtn').onclick=()=>{
   ctx.fillStyle='#ffffff';ctx.fillRect(0,H,W,70);ctx.fillStyle='#1d1b17';ctx.font='bold 15px system-ui,sans-serif';
   const counties=[...new Set(lastRun.data.map(x=>x.f.properties.county).filter(Boolean))];
   ctx.fillText(`${sectorLabel()} — ${counties.length&&counties.length<=4?counties.join(', ')+' County':stateName(state)}${sizes.length?' — '+sizes.join(', ')+' employees':''}`,12,H+24);
+  const onT=territories.filter(t=>t.on&&terrLayers[t.id]); if(onT.length){ctx.font='12px system-ui,sans-serif';let x=W-12;onT.slice().reverse().forEach(t=>{const w=ctx.measureText(t.name).width;x-=w;ctx.fillStyle='#1d1b17';ctx.fillText(t.name,x,H+24);x-=18;ctx.fillStyle=t.color;ctx.fillRect(x,H+13,12,12);x-=16;});}
   ctx.font='11px system-ui,sans-serif';ctx.fillStyle='#6b665c';ctx.fillText(`Source: U.S. Census Bureau, ZIP Code Business Patterns ${year}; ACS 5-year population.${CREDIT?' · '+CREDIT:''}`,12,H+46);
   out.toBlob(b=>{downloadBlob(b,`zip-business-density-${state}-${naics}-${year}.png`);
     try{if(navigator.clipboard&&window.ClipboardItem)navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>setStatus('PNG saved and copied to clipboard.')).catch(()=>{});}catch(e){}},'image/png');
