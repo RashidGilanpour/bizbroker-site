@@ -1,0 +1,52 @@
+name: Market Map - monthly Foursquare data
+
+on:
+  schedule:
+    - cron: "0 9 2 * *"   # 2nd of each month, 09:00 UTC (1 or 2 AM Pacific)
+  workflow_dispatch:
+    inputs:
+      states:
+        description: "States to build, comma separated (e.g. CA,TX). Leave blank for all."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: market-map-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install DuckDB
+        run: |
+          curl -fsSL https://github.com/duckdb/duckdb/releases/latest/download/duckdb_cli-linux-amd64.zip -o duckdb.zip
+          unzip -q duckdb.zip && sudo mv duckdb /usr/local/bin/ && rm duckdb.zip && duckdb --version
+
+      - name: Build state files
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN_MARKET_MAP }}
+          STATES: ${{ inputs.states }}
+        run: bash .github/scripts/build-fsq.sh
+
+      - name: Commit data (only market-map/data/fsq)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add market-map/data/fsq
+          if git diff --cached --quiet; then echo "No data changes."; exit 0; fi
+          git commit -m "Market map: Foursquare data $(date -u +%F)"
+          git pull --rebase --quiet origin main
+          git push origin HEAD:main
+
+      - name: Ask GitHub Pages to rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages will rebuild from the push."
