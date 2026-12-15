@@ -27,8 +27,11 @@ jobs:
 
       - name: Install DuckDB
         run: |
-          curl -fsSL https://github.com/duckdb/duckdb/releases/latest/download/duckdb_cli-linux-amd64.zip -o duckdb.zip
-          unzip -q duckdb.zip && sudo mv duckdb /usr/local/bin/ && rm duckdb.zip && duckdb --version
+          # pinned; bump the version here when you want a newer DuckDB
+          curl -fsSL https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz -o duckdb.tgz
+          mkdir -p ddb && tar -xzf duckdb.tgz -C ddb
+          sudo install "$(find ddb -type f -name duckdb | head -1)" /usr/local/bin/duckdb && rm -rf ddb duckdb.tgz
+          duckdb --version
 
       - name: Build state files
         env:
