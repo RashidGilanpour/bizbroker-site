@@ -440,7 +440,7 @@ async function tagPlaces(zctas,generalize){
     for(const L of layers){ const hit=L.find(pf=>pointInGeom(pt,pf.geometry)); if(hit){ zipPlace[f.id]=hit.properties.NAME; return; } }
   });
 }
-function placeLabel(z){ const usps=zipCity[z]||'', pl=zipPlace[z]||''; if(!usps&&!pl) return ''; if(!pl||pl.toLowerCase()===usps.toLowerCase()) return usps||pl; if(!usps) return pl; return `${usps} · ${pl}`; }
+function placeLabel(z){ return zipCity[z]||''; }
 const zipLabel = z => { const l=placeLabel(z); return l ? `ZIP ${z} (${l})` : `ZIP ${z}`; };
 
 // ---------- Foursquare Open Places counts (pre-aggregated JSON: [{zip,cat,open,opened12,closed12}]) ----------
@@ -541,7 +541,6 @@ async function run(){
       feats = await fetchZCTAs(area, !countyFips || countyFips.length>4);
       if(!feats.length) throw new Error('No ZIP boundaries returned for that area.');
       await lookupCities(feats.map(f=>f.id));
-      await tagPlaces(feats, !countyFips || countyFips.length>4);
       feats.forEach(f=>{f.properties.name=zipLabel(f.id); if(cbp[f.id]) cbp[f.id].name=zipLabel(f.id);});
     } else {
       setStatus('Fetching County Business Patterns data…');
@@ -696,10 +695,10 @@ function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.
 document.getElementById('csvBtn').onclick=()=>{
   if(!lastRun)return;const {data,metric,metricLabel,naics,year}=lastRun;
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const head=['ZIP','City (USPS)','Place (Census)','County','Establishments','Employees','Annual payroll ($)','Population (ACS 2023)','Sq mi','Estab per 1k residents','Estab per sq mi','Avg payroll per employee ($)',metricLabel];
-  const rows=data.map(x=>{const d=x.d||{};const z=x.f.id;return [z,zipCity[z]||'',zipPlace[z]||'',x.f.properties.county||'',x.d?d.estab:'',x.d?d.emp:'',x.d?Math.round(d.pay):'',x.p||'',x.f.properties.sqmi.toFixed(2),
+  const head=['ZIP','City','County','Establishments','Employees','Annual payroll ($)','Population (ACS 2023)','Sq mi','Estab per 1k residents','Estab per sq mi','Avg payroll per employee ($)',metricLabel];
+  const rows=data.map(x=>{const d=x.d||{};const z=x.f.id;return [z,zipCity[z]||'',x.f.properties.county||'',x.d?d.estab:'',x.d?d.emp:'',x.d?Math.round(d.pay):'',x.p||'',x.f.properties.sqmi.toFixed(2),
     (x.d&&x.p)?(d.estab/x.p*1000).toFixed(2):'',x.d?(d.estab/x.f.properties.sqmi).toFixed(2):'',(x.d&&d.emp)?Math.round(d.pay/d.emp):'',x.v==null?'':(metric==='avgpay'?Math.round(x.v):+x.v.toFixed(2))];});
-  rows.sort((a,b)=>(b[4]||0)-(a[4]||0));
+  rows.sort((a,b)=>(b[3]||0)-(a[3]||0));
   const csv=[head,...rows].map(r=>r.map(q).join(',')).join('\r\n');
   downloadBlob(new Blob(['\ufeff'+csv],{type:'text/csv'}),`zip-business-density-${lastRun.state}-${naics}-${year}.csv`);
 };
