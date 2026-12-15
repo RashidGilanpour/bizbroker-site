@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Business Market Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.1.0/turf.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#eeede8;--panel:#f6f5f1;--card:#ffffff;--ink:#1c1b18;--muted:#6a665d;--line:#e2dfd7;--accent:#c2561f;--accent2:#1f4e79;--navy:#17304a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;color:var(--ink);background:var(--bg)}
+#app{display:grid;grid-template-columns:480px 1fr 340px;height:100vh}
+#side{background:var(--panel);border-right:1px solid var(--line);padding:0 22px 28px;overflow-y:auto;position:relative}
+.hd{margin:0 -22px 4px;padding:24px 24px 20px;background:linear-gradient(135deg,#17304a 0%,#1f4e79 70%,#2b5f8c 100%);color:#fff}
+h1{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0;color:#fff}
+h1 .dot{width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#f9cf9d,#c2561f);box-shadow:0 0 0 3px rgba(255,255,255,.15);flex:none}
+h2.tagline{font-size:15px;line-height:1.35;margin:10px 0 8px;font-weight:600;color:#f9cf9d}
+.hd .sub{color:rgba(255,255,255,.78);margin:0}
+.sub{font-size:13.5px;color:var(--muted);margin:0 0 4px;line-height:1.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin-top:14px;box-shadow:0 1px 2px rgba(0,0,0,.03),0 6px 18px -12px rgba(23,48,74,.18)}
+h3{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;font-weight:700;display:flex;align-items:center;gap:8px}
+.tag{font-size:10.5px;letter-spacing:.04em;padding:2px 8px;border-radius:999px;background:#e3ebf4;color:var(--accent2);font-weight:700;text-transform:none;letter-spacing:0}.tag.fsq{background:#fbe6d6;color:#8a3a10}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px;color:#33302a}.card>label:first-of-type{margin-top:8px}
+.hint{font-weight:400;color:var(--muted);font-size:12.5px}
+select,input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;font-family:inherit;background:#fff;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%236a665d' stroke-width='1.8' stroke-linecap='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 3px rgba(31,78,121,.15)}
+input[type=file]{padding:8px;font-size:13px}input[type=checkbox]{accent-color:var(--accent2)}
+button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:11px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;transition:filter .15s,transform .05s,box-shadow .15s;box-shadow:0 6px 14px -8px rgba(194,86,31,.7)}
+button:hover{filter:brightness(1.07)}button:active{transform:translateY(1px)}button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#eceae4;padding:5px;border-radius:12px}
+.seg button{margin:0;padding:9px 10px;border-radius:9px;background:transparent;color:var(--muted);box-shadow:none;text-align:left;line-height:1.25}
+.seg button b{display:block;font-size:13.5px;color:inherit}.seg button small{display:block;font-size:11.5px;font-weight:500;opacity:.85;margin-top:2px}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}.seg button.on b{color:var(--accent2)}
+#county{height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-size:14px}
+#county label{display:flex;align-items:center;gap:9px;font-weight:400;margin:0;padding:4px 0;cursor:pointer;font-size:14px}#county input{width:auto;margin:0;transform:scale(1.1)}
+#county .all{font-weight:600;border-bottom:1px solid var(--line);padding-bottom:7px;margin-bottom:5px}
+.cbar{display:flex;gap:12px;margin-top:8px}.cbar a{font-size:12.5px;color:var(--accent2);cursor:pointer;text-decoration:underline}
+#sizes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 10px;font-size:13.5px}#sizes label{display:flex;align-items:center;gap:7px;font-weight:400;margin:0;padding:3px 0;cursor:pointer}#sizes input{width:auto;margin:0}
+.actions{position:sticky;bottom:0;z-index:5;margin:14px -22px 0;padding:12px 22px 14px;background:rgba(246,245,241,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.actions #go{margin-top:0}
+.exp{display:flex;gap:10px;margin-top:10px}.exp button{margin:0;padding:10px;font-size:13.5px;background:#fff;color:var(--accent2);border:1px solid var(--line);box-shadow:none}.exp button:hover{background:#f3f6fa}
+#status{margin-top:12px;padding:11px 13px;border-radius:12px;font-size:13.5px;line-height:1.45;font-weight:500;background:#f1efe9;color:#3a362f;border-left:4px solid #b9b3a7;display:none}
+#status.show{display:flex;gap:9px;align-items:flex-start}
+#status.busy{background:#eef3f9;border-left-color:var(--accent2);color:#1f3a57}
+#status.ok{background:#eaf4ea;border-left-color:#2e7d32;color:#1f4d22}
+#status.err{background:#fbe9e7;border-left-color:#c62828;color:#8a1c14;font-weight:600}
+#status .ic{flex:none;width:16px;height:16px;margin-top:1px}
+.spin{border:2px solid #c9d7e6;border-top-color:var(--accent2);border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:1000;max-width:70%;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.2);display:none;pointer-events:none}
+#toast.busy{display:block;background:var(--navy);color:#fff}#toast.ok{display:block;background:#2e7d32;color:#fff}#toast.err{display:block;background:#c62828;color:#fff}
+#legend{position:absolute;right:14px;bottom:24px;z-index:900;font-size:12.5px;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px -8px rgba(0,0,0,.25);display:none;min-width:190px}
+#legend.show{display:block}#legend .row{display:flex;align-items:center;gap:9px;margin:3px 0}#legend .sw{width:22px;height:13px;border-radius:3px;border:1px solid rgba(0,0,0,.08)}
+#top:empty{display:none}
+#top{margin-top:14px;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}#top h3,#legend h3{margin-bottom:8px}
+#top ol{margin:0;padding-left:0;list-style:none;counter-reset:n}#top li{position:relative;margin:3px 0;padding:5px 8px 5px 30px;border-radius:7px;cursor:pointer;counter-increment:n;overflow:hidden}
+#top li::before{content:counter(n);position:absolute;left:8px;top:5px;width:18px;text-align:center;font-size:11px;font-weight:700;color:var(--muted)}
+#top li .bar{position:absolute;left:0;top:0;bottom:0;background:#fbe6d6;z-index:0;border-radius:7px}#top li>span,#top li>b{position:relative;z-index:1}
+#top li:hover{color:var(--accent)}#top b{float:right;font-variant-numeric:tabular-nums}
+#terr .sub{margin:6px 0 10px;font-size:13px}
+#terrZips{height:84px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.trow{display:flex;gap:8px;margin-top:8px}.trow input[type=text]{flex:1}.trow input[type=color]{width:44px;padding:3px;height:42px;border-radius:10px}
+#terr button.add{background:var(--accent2);padding:11px;font-size:14px;margin-top:10px;box-shadow:0 6px 14px -8px rgba(31,78,121,.7)}
+#terrList{margin-top:10px;font-size:13.5px}.titem{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.titem:last-child{border-bottom:0}
+.titem input[type=checkbox]{width:auto;margin:0;transform:scale(1.15)}.titem .sw{width:24px;height:24px;padding:0;border:0;border-radius:50%;flex:none;cursor:pointer;background:none}
+.titem .sw::-webkit-color-swatch-wrapper{padding:0}.titem .sw::-webkit-color-swatch{border:0;border-radius:50%}.titem .nm{flex:1;cursor:pointer}.titem .nm small{display:block;color:var(--muted);font-size:12.5px}
+.titem .x{color:#a3261b;cursor:pointer;font-weight:700;padding:0 6px;font-size:16px;opacity:.7}.titem .x:hover{opacity:1}
+#map{height:100vh;background:#e9e6df;position:relative}
+.tip{font-size:13px;line-height:1.5}.tip b{font-size:14px}
+.leaflet-container{font-family:inherit}.leaflet-tooltip{border-radius:10px;border:1px solid var(--line);box-shadow:0 6px 20px -8px rgba(0,0,0,.3);padding:8px 10px}
+.small{font-size:12px;color:var(--muted);margin-top:16px;line-height:1.5}
+@media (max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:auto 1fr}#side{max-height:50vh}#map{height:auto}#right{display:none}}
+.sub-sec{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.sec-h{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#2f2c26;letter-spacing:.01em}
+.sub-sec>label:first-of-type{margin-top:10px}
+#right{background:var(--panel);border-left:1px solid var(--line);padding:0 18px 24px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#cfcbc2 transparent}
+.rhd{position:sticky;top:0;z-index:3;margin:0 -18px 6px;padding:18px 18px 12px;background:rgba(246,245,241,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.rhd h3{margin:0;font-size:12px}.rhd .hint{font-size:11.5px;text-align:right}
+.rcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.rcard:empty{display:none}.rcard h3{margin-bottom:8px}
+#legend{position:static;right:auto;bottom:auto;backdrop-filter:none;box-shadow:0 1px 2px rgba(0,0,0,.03);min-width:0;display:none}#legend.show{display:block}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.kpi b{display:block;font-size:17px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.kpi span{font-size:11px;color:var(--muted);line-height:1.3;display:block;margin-top:2px}
+.kpi.pos b{color:#2e7d32}.kpi.neg b{color:#c62828}
+.hist{display:flex;align-items:flex-end;gap:2px;height:64px;margin-top:6px}.hist i{flex:1;background:#f2ac6a;border-radius:2px 2px 0 0;min-height:2px}.hist i.hi{background:#a94418}
+.histx{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+table.tc{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}table.tc th{text-align:left;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:4px 4px 6px;border-bottom:1px solid var(--line)}
+table.tc td{padding:6px 4px;border-bottom:1px solid #f0eee8;vertical-align:middle}table.tc td.n{text-align:right}table.tc tr:last-child td{border-bottom:0}
+table.tc .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+@media (max-width:1300px){#app{grid-template-columns:420px 1fr 300px}}
+@media (max-width:1100px){#app{grid-template-columns:400px 1fr}#right{display:none}}
+/* ---- typography & polish pass ---- */
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+body{font-feature-settings:"cv11","ss01","tnum"}
+#side{scrollbar-width:thin;scrollbar-color:#cfcbc2 transparent}#side::-webkit-scrollbar{width:8px}#side::-webkit-scrollbar-thumb{background:#cfcbc2;border-radius:8px;border:2px solid var(--panel)}
+.hd{padding:26px 24px 22px}
+h1{font-size:25px;line-height:1.1;letter-spacing:.09em;text-transform:uppercase;font-weight:800}h1 .dot{width:14px;height:14px}
+h2.tagline{font-size:14.5px;letter-spacing:0;margin:12px 0 8px;font-weight:500;color:#f9cf9d;opacity:.95}
+.hd .sub{font-size:13.5px;line-height:1.55;max-width:42ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.chips span{font-size:11px;font-weight:600;letter-spacing:.02em;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.9);border:1px solid rgba(255,255,255,.14)}
+.card{padding:16px 18px 18px;margin-top:16px;border-radius:16px}
+h3{font-size:11.5px;letter-spacing:.12em;margin:0 0 6px;gap:10px}
+h3 .num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;font-weight:700;letter-spacing:0;flex:none}
+#terr h3 .num{background:var(--accent)}
+label{font-size:12.5px;letter-spacing:.01em;margin:14px 0 6px;color:#2f2c26}
+.hint{font-size:12px;letter-spacing:0;margin-left:4px}
+select,input,textarea{padding:11px 13px;font-size:14px;line-height:1.3}
+select{font-weight:500}
+textarea{line-height:1.5}
+::placeholder{color:#a19c92}
+button{letter-spacing:.005em}
+.seg{gap:6px;padding:5px;border-radius:14px;align-items:stretch}.seg button{border-radius:10px;padding:11px 12px 12px;display:flex;flex-direction:column;justify-content:flex-start;min-height:74px}
+.seg button b{font-size:13.5px;letter-spacing:-.005em;line-height:1.2;margin-bottom:5px}.seg button small{font-size:11px;letter-spacing:.005em;line-height:1.45;color:var(--muted);margin:0}
+.seg button.on small{color:var(--muted)}
+#county{border-radius:12px;padding:6px 10px}#county label{padding:6px 4px;border-radius:7px;transition:background .12s}#county label:hover{background:#f3f1ec}#county .all{margin-bottom:4px}
+.cbar a{text-decoration:none;font-weight:600;letter-spacing:.01em}.cbar a:hover{text-decoration:underline}
+#sizes{gap:6px 10px;margin-top:2px}#sizes label{padding:4px 6px;border-radius:7px;transition:background .12s}#sizes label:hover{background:#f3f1ec}
+.actions{padding:14px 22px 16px}
+#status{font-size:13.5px;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+#top{padding:14px 16px}#top h3{margin-bottom:10px}#top li{padding:6px 10px 6px 34px;font-size:13.5px}#top li::before{top:6px;left:10px;font-size:11px}#top b{font-weight:600;letter-spacing:-.01em}
+#legend{padding:12px 14px;border-radius:14px;font-variant-numeric:tabular-nums}#legend h3{margin-bottom:8px;letter-spacing:.1em}#legend .row{gap:10px;margin:4px 0}#legend .sw{width:24px;height:14px;border-radius:4px}
+.titem .nm{font-weight:600}.titem .nm small{font-weight:400;margin-top:1px;line-height:1.4}
+.tip{font-size:13px;line-height:1.55;font-variant-numeric:tabular-nums}.tip b{font-size:14px;letter-spacing:-.01em}
+.leaflet-tooltip{padding:9px 12px;border-radius:12px}
+.leaflet-control-attribution{font-family:inherit;font-size:10.5px;background:rgba(255,255,255,.8);border-radius:6px 0 0 0;padding:2px 8px}
+.leaflet-bar a{color:var(--ink)}.leaflet-bar{border:1px solid var(--line)!important;box-shadow:0 4px 14px -6px rgba(0,0,0,.25)!important;border-radius:10px!important;overflow:hidden}
+.small{font-size:11.5px;line-height:1.55;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <header class="hd">
+      <h1><span class="dot"></span>Business Market Map</h1>
+      <h2 class="tagline">See where businesses are, and where they're moving</h2>
+      <p class="sub">ZIP-by-ZIP counts of businesses for any county in the U.S., from official Census data or current Foursquare listings. Filter by industry and size, shade by density or by what opened and closed in the last year, and overlay your own territories.</p>
+      <div class="chips"><span>Census ZBP 2017–2023</span><span>Foursquare OS Places</span><span>2020 ZCTA boundaries</span></div>
+    </header>
+
+    <select id="res" style="display:none"><option value="zip" selected>ZIP code (ZCTA)</option></select>
+
+    <div class="card"><h3><span class="num">1</span>Area</h3>
+    <label for="state">State</label>
+    <select id="state"></select>
+    <div id="countyWrap" style="display:none">
+      <label>Counties <span class="hint">check as many as you like</span></label>
+      <div id="county"></div>
+      <div class="cbar"><a id="cClear">Clear all</a><a id="cAll">Select all</a></div>
+    </div>
+    </div>
+
+    <div class="card"><h3><span class="num">2</span>Data &amp; filters</h3>
+    <label>Data source</label>
+    <select id="source" style="display:none"><option value="census" selected>Census</option><option value="fsq">Foursquare</option></select>
+    <div class="seg" id="sourceSeg">
+      <button type="button" data-v="census" class="on"><b>Census ZBP</b><small>Official counts<br>Employer firms, 18-month lag</small></button>
+      <button type="button" data-v="fsq"><b>Foursquare</b><small>Current listings<br>All storefronts, monthly refresh</small></button>
+    </div>
+
+    <div id="countCard" class="sub-sec"><div class="sec-h"><span class="tag">Census</span>Industry &amp; size</div>
+    <label for="year">Data year</label>
+    <select id="year">
+      <option value="2023" selected>2023</option><option value="2022">2022</option><option value="2021">2021</option>
+      <option value="2020">2020</option><option value="2019">2019</option><option value="2018">2018</option><option value="2017">2017</option>
+    </select>
+    <label for="sector">Industry (NAICS sector)</label>
+    <select id="sector">
+      <option value="00" selected>All industries</option>
+      <option value="11">11 – Agriculture, forestry, fishing</option>
+      <option value="21">21 – Mining, oil &amp; gas</option>
+      <option value="22">22 – Utilities</option>
+      <option value="23">23 – Construction</option>
+      <option value="31-33">31-33 – Manufacturing</option>
+      <option value="42">42 – Wholesale trade</option>
+      <option value="44-45">44-45 – Retail trade</option>
+      <option value="48-49">48-49 – Transportation &amp; warehousing</option>
+      <option value="51">51 – Information</option>
+      <option value="52">52 – Finance &amp; insurance</option>
+      <option value="53">53 – Real estate, rental &amp; leasing</option>
+      <option value="54">54 – Professional, scientific &amp; technical</option>
+      <option value="55">55 – Management of companies</option>
+      <option value="56">56 – Admin, support, waste mgmt</option>
+      <option value="61">61 – Educational services</option>
+      <option value="62">62 – Health care &amp; social assistance</option>
+      <option value="71">71 – Arts, entertainment &amp; recreation</option>
+      <option value="72">72 – Accommodation &amp; food services</option>
+      <option value="81">81 – Other services (repair, personal, etc.)</option>
+    </select>
+    <label for="naics">Specific NAICS code <span class="hint">optional, overrides sector</span></label>
+    <input id="naics" placeholder="e.g. 722511 full-service restaurants, 811111 auto repair">
+    <label>Business size (employees) <span class="hint">none checked = all sizes</span></label>
+    <div id="sizes">
+      <label><input type="checkbox" value="210"> 1–4</label><label><input type="checkbox" value="220"> 5–9</label>
+      <label><input type="checkbox" value="230"> 10–19</label><label><input type="checkbox" value="241"> 20–49</label>
+      <label><input type="checkbox" value="242"> 50–99</label><label><input type="checkbox" value="251"> 100–249</label>
+      <label><input type="checkbox" value="252"> 250–499</label><label><input type="checkbox" value="254"> 500–999</label>
+      <label><input type="checkbox" value="260"> 1,000+</label>
+    </div>
+    </div>
+
+    <div id="fsqWrap" class="sub-sec" style="display:none"><div class="sec-h"><span class="tag fsq">Foursquare</span>Category</div>
+    <div id="fsqInfo" class="hint" style="margin:8px 0 0"></div>
+    <div id="fsqFallback" style="display:none">
+      <label for="fsqFile">Counts file <span class="hint">couldn't load from the site, pick it manually</span></label>
+      <input type="file" id="fsqFile" accept=".json,application/json">
+    </div>
+    <label for="fsqCat">Category</label>
+    <select id="fsqCat"><option value="ALL">All categories</option></select>
+    <label for="fsqText">Or type a category <span class="hint">matches any category containing the text</span></label>
+    <input id="fsqText" list="fsqCats" placeholder="Start typing, e.g. Pizzeria, Auto Repair, Dentist, Nail Salon">
+    <datalist id="fsqCats"></datalist>
+    </div>
+
+    <div class="sub-sec">
+    <label for="metric">Shade ZIPs by</label>
+    <select id="metric">
+      <option value="estab" selected>Businesses (count)</option>
+      <option value="perk">Businesses per 1,000 residents</option>
+      <option value="persqmi">Businesses per square mile</option>
+      <option value="emp">Employees (count)</option>
+      <option value="avgpay">Avg annual payroll per employee ($)</option>
+      <option value="opened12" class="fsqOnly" hidden>Opened in last 12 months</option>
+      <option value="closed12" class="fsqOnly" hidden>Closed in last 12 months</option>
+      <option value="net12" class="fsqOnly" hidden>Net change, last 12 months (opened − closed)</option>
+      <option value="churn" class="fsqOnly" hidden>Churn % (closed ÷ open)</option>
+    </select>
+    </div>
+    </div>
+
+    <div class="actions">
+      <button id="go">Load map</button>
+      <div class="exp"><button id="csvBtn" disabled>Download CSV</button><button id="pngBtn" disabled>Save map as PNG</button></div>
+    </div>
+    <div id="status"></div>
+
+    <div id="terr" class="card">
+      <h3><span class="num">+</span>Territory overlays</h3>
+      <p class="sub">Paste ZIP codes in any format: commas, spaces, lines, or a whole spreadsheet column. Each territory draws as a merged outline you can toggle, recolor, or remove.</p>
+      <textarea id="terrZips" placeholder="92801, 92802 92804&#10;92805&#10;..."></textarea>
+      <div class="trow"><input type="text" id="terrName" placeholder="Territory name (e.g. OC North package)"><input type="color" id="terrColor" value="#1f4e79"></div>
+      <button class="add" id="terrAdd">Add territory</button>
+      <div id="terrList"></div>
+    </div>
+
+    <p class="small">Sources: U.S. Census Bureau County / ZIP Code Business Patterns and ACS 5-year population (api.census.gov); Foursquare Open Source Places (Apache 2.0); ZIP boundaries are 2020 ZCTAs from Census TIGERweb. Gray = suppressed or no data. Census counts cover employer businesses only; Foursquare counts all listed storefronts. A place with several Foursquare categories is counted in each.</p>
+  </aside>
+  <div id="map"><div id="toast"></div></div>
+  <aside id="right">
+    <div class="rhd"><h3>Analysis</h3><span id="rsub" class="hint">Load a map to see results</span></div>
+    <div id="legend" class="rcard"></div>
+    <div id="summary" class="rcard"></div>
+    <div id="dist" class="rcard"></div>
+    <div id="top" class="rcard"></div>
+    <div id="terrCompare" class="rcard"></div>
+  </aside>
+</div>
+
+<script>
+// ---------- Config ----------
+const CENSUS_KEY='88daa7f8151a2e0c901534dffea9f3bd9cbf7b41';   // free key from api.census.gov/data/key_signup.html
+const CREDIT='';
+const FSQ_DATA_URL='data/fsq/{STATE}.json';   // where the monthly Foursquare counts live on the site, {STATE} = 2-letter code (CA, TX...)
+const ABBR={'01':'AL','02':'AK','04':'AZ','05':'AR','06':'CA','08':'CO','09':'CT','10':'DE','11':'DC','12':'FL','13':'GA','15':'HI','16':'ID','17':'IL','18':'IN','19':'IA','20':'KS','21':'KY','22':'LA','23':'ME','24':'MD','25':'MA','26':'MI','27':'MN','28':'MS','29':'MO','30':'MT','31':'NE','32':'NV','33':'NH','34':'NJ','35':'NM','36':'NY','37':'NC','38':'ND','39':'OH','40':'OK','41':'OR','42':'PA','44':'RI','45':'SC','46':'SD','47':'TN','48':'TX','49':'UT','50':'VT','51':'VA','53':'WA','54':'WV','55':'WI','56':'WY'};                                                 // optional footer credit on exported PNGs, e.g. 'yoursite.com'
+
+// ---------- State list ----------
+const STATES = [["01","Alabama"],["02","Alaska"],["04","Arizona"],["05","Arkansas"],["06","California"],["08","Colorado"],["09","Connecticut"],["10","Delaware"],["11","District of Columbia"],["12","Florida"],["13","Georgia"],["15","Hawaii"],["16","Idaho"],["17","Illinois"],["18","Indiana"],["19","Iowa"],["20","Kansas"],["21","Kentucky"],["22","Louisiana"],["23","Maine"],["24","Maryland"],["25","Massachusetts"],["26","Michigan"],["27","Minnesota"],["28","Mississippi"],["29","Missouri"],["30","Montana"],["31","Nebraska"],["32","Nevada"],["33","New Hampshire"],["34","New Jersey"],["35","New Mexico"],["36","New York"],["37","North Carolina"],["38","North Dakota"],["39","Ohio"],["40","Oklahoma"],["41","Oregon"],["42","Pennsylvania"],["44","Rhode Island"],["45","South Carolina"],["46","South Dakota"],["47","Tennessee"],["48","Texas"],["49","Utah"],["50","Vermont"],["51","Virginia"],["53","Washington"],["54","West Virginia"],["55","Wisconsin"],["56","Wyoming"]];
+const stateSel = document.getElementById('state');
+stateSel.innerHTML='<option value="" selected disabled>Choose a state</option>';STATES.forEach(([v,n])=>{const o=document.createElement('option');o.value=v;o.textContent=n;stateSel.appendChild(o);});
+
+// Remember last choices (local convenience only)
+try{const s=JSON.parse(localStorage.getItem('cbpmap')||'{}');['source','state','year','sector','naics','metric'].forEach(k=>{if(s[k]!=null)document.getElementById(k).value=s[k];});}catch(e){}
+
+// ---------- Map ----------
+const map = L.map('map',{zoomSnap:.25,preferCanvas:true}).setView([37.5,-96],4);
+map.attributionControl.addAttribution('Boundaries: US Census TIGER via us-atlas');
+let layer=null, countiesGeo=null, statesLayer=null, lastRun=null;
+
+// Sequential palette (light -> deep)
+const COLORS=['#fdebd3','#f9cf9d','#f2ac6a','#e68643','#cf6228','#a94418','#7a2c0e'];
+const fmt = n => n==null||isNaN(n)?'-':Math.round(n).toLocaleString();
+const fmt1 = n => n==null||isNaN(n)?'-':(n>=100?Math.round(n):n.toFixed(1)).toLocaleString();
+
+async function loadCounties(){
+  if(countiesGeo) return countiesGeo;
+  setStatus('Loading county boundaries…');
+  const r = await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json');
+  const topo = await r.json();
+  countiesGeo = topojson.feature(topo, topo.objects.counties);
+  const statesGeo = topojson.feature(topo, topo.objects.states);
+  statesLayer = L.geoJSON(statesGeo,{interactive:false,style:{weight:1.4,color:'#55504a',fill:false}}).addTo(map);
+  // Approximate area (sq mi) from the projected geometry: use spherical area via Leaflet-free formula
+  countiesGeo.features.forEach(f=>{f.properties.sqmi = geoAreaSqMi(f.geometry);});
+  return countiesGeo;
+}
+// Spherical polygon area (sq mi)
+function ringArea(coords){let a=0;const R=3958.8;for(let i=0,n=coords.length,j=n-1;i<n;j=i++){const[x1,y1]=coords[j],[x2,y2]=coords[i];a+=(x2-x1)*Math.PI/180*(2+Math.sin(y1*Math.PI/180)+Math.sin(y2*Math.PI/180));}return Math.abs(a*R*R/2);}
+function geoAreaSqMi(g){if(!g)return 0;const polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;let s=0;polys.forEach(p=>{p.forEach((ring,i)=>{s+=(i===0?1:-1)*ringArea(ring);});});return Math.max(s,0.01);}
+
+function setStatus(msg,kind){
+  if(kind===true)kind='err'; if(!kind)kind=/…$/.test(msg)?'busy':'ok';
+  const s=document.getElementById('status'), t=document.getElementById('toast');
+  if(!msg){s.className='';s.innerHTML='';t.className='';t.textContent='';return;}
+  const icon=kind==='busy'?'<span class="ic spin"></span>':kind==='err'?'<span class="ic">⚠️</span>':'<span class="ic">✅</span>';
+  s.className='show '+kind; s.innerHTML=icon+'<span></span>'; s.lastChild.textContent=msg;
+  t.className=kind; t.textContent=(kind==='err'?'Error: ':'')+msg;
+  if(kind==='ok'){clearTimeout(t._h);t._h=setTimeout(()=>{t.className='';},4000);}
+}
+
+async function censusGet(url){
+  const r = await fetch(url);
+  const txt = await r.text();
+  if(!r.ok) throw new Error(`Census API ${r.status}: ${txt.slice(0,200)}`);
+  if(!txt.trim().startsWith('[')) throw new Error('Unexpected response: '+txt.slice(0,200));
+  return JSON.parse(txt);
+}
+
+async function fetchCBP(year,state,naics,key){
+  const geo = state==='US' ? 'for=county:*' : `for=county:*&in=state:${state}`;
+  const naicsVar = year>=2017 ? 'NAICS2017' : 'NAICS2012';
+  const url = `https://api.census.gov/data/${year}/cbp?get=NAME,ESTAB,EMP,PAYANN&${geo}&${naicsVar}=${encodeURIComponent(naics)}&key=${key}`;
+  const rows = await censusGet(url);
+  const h = rows[0], out = {};
+  const iS=h.indexOf('state'), iC=h.indexOf('county'), iE=h.indexOf('ESTAB'), iM=h.indexOf('EMP'), iP=h.indexOf('PAYANN'), iN=h.indexOf('NAME');
+  for(let i=1;i<rows.length;i++){const r=rows[i];const fips=r[iS]+r[iC];
+    out[fips]={name:r[iN],estab:+r[iE]||0,emp:+r[iM]||0,pay:(+r[iP]||0)*1000};}
+  return out;
+}
+async function fetchPop(state,key){
+  const geo = state==='US' ? 'for=county:*' : `for=county:*&in=state:${state}`;
+  const url = `https://api.census.gov/data/2023/acs/acs5?get=B01003_001E&${geo}&key=${key}`;
+  const rows = await censusGet(url);
+  const h=rows[0], iS=h.indexOf('state'), iC=h.indexOf('county'), iV=h.indexOf('B01003_001E'), out={};
+  for(let i=1;i<rows.length;i++){const r=rows[i];out[r[iS]+r[iC]]=+r[iV]||0;}
+  return out;
+}
+
+// ---------- ZIP (ZCTA) mode ----------
+const zbpCache={}, zpopCache={};
+async function fetchZBPClass(year,naics,size,key){
+  const ck=year+'|'+naics+'|'+size; if(zbpCache[ck]) return zbpCache[ck];
+  const naicsVar = year>=2017 ? 'NAICS2017' : 'NAICS2012';
+  // 2019+ ZIP data lives inside the CBP endpoint; 2017-2018 still use the separate zbp endpoint
+  const ds = year>=2019 ? 'cbp' : 'zbp';
+  const url=`https://api.census.gov/data/${year}/${ds}?get=ESTAB,EMP,PAYANN&for=zip%20code:*&${naicsVar}=${encodeURIComponent(naics)}&EMPSZES=${size}&key=${key}`;
+  const rows=await censusGet(url); const h=rows[0];
+  const iZ=h.findIndex(x=>/zip/i.test(x)), iE=h.indexOf('ESTAB'), iM=h.indexOf('EMP'), iP=h.indexOf('PAYANN'); const out={};
+  for(let i=1;i<rows.length;i++){const r=rows[i];out[r[iZ]]={name:'ZIP '+r[iZ],estab:+r[iE]||0,emp:+r[iM]||0,pay:(+r[iP]||0)*1000};}
+  return zbpCache[ck]=out;
+}
+async function fetchZBP(year,naics,key,sizes){
+  if(!sizes.length) return fetchZBPClass(year,naics,'001',key);
+  const parts=await Promise.all(sizes.map(sz=>fetchZBPClass(year,naics,sz,key)));
+  const out={};
+  parts.forEach(p=>{for(const z in p){const d=p[z];if(!out[z])out[z]={name:d.name,estab:0,emp:0,pay:0};out[z].estab+=d.estab;out[z].emp+=d.emp;out[z].pay+=d.pay;}});
+  return out;
+}
+async function fetchZipPop(key){
+  if(zpopCache.all) return zpopCache.all;
+  const url=`https://api.census.gov/data/2023/acs/acs5?get=B01003_001E&for=zip%20code%20tabulation%20area:*&key=${key}`;
+  const rows=await censusGet(url); const h=rows[0]; const iZ=h.findIndex(x=>/zip/i.test(x)), iV=h.indexOf('B01003_001E'); const out={};
+  for(let i=1;i<rows.length;i++){const r=rows[i];out[r[iZ]]=+r[iV]||0;}
+  return zpopCache.all=out;
+}
+function bboxOf(geom){let x0=180,y0=90,x1=-180,y1=-90;const polys=geom.type==='Polygon'?[geom.coordinates]:geom.coordinates;polys.forEach(p=>p[0].forEach(([x,y])=>{if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}));return [x0,y0,x1,y1];}
+function pointInRing(pt,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const[xi,yi]=ring[i],[xj,yj]=ring[j];if(((yi>pt[1])!==(yj>pt[1]))&&(pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi))inside=!inside;}return inside;}
+function pointInGeom(pt,geom){const polys=geom.type==='Polygon'?[geom.coordinates]:geom.coordinates;return polys.some(p=>pointInRing(pt,p[0])&&!p.slice(1).some(h=>pointInRing(pt,h)));}
+function centroidOf(geom){const polys=geom.type==='Polygon'?[geom.coordinates]:geom.coordinates;let best=polys[0][0],ba=0;polys.forEach(p=>{const a=ringArea(p[0]);if(a>ba){ba=a;best=p[0];}});let sx=0,sy=0;best.forEach(([x,y])=>{sx+=x;sy+=y;});return [sx/best.length,sy/best.length];}
+async function fetchZCTAs(areaFeatures,generalize){
+  // areaFeatures: county features defining the area. Query TIGERweb by envelope, then keep ZCTAs whose centroid falls inside.
+  const bb=[180,90,-180,-90];areaFeatures.forEach(f=>{const b=bboxOf(f.geometry);bb[0]=Math.min(bb[0],b[0]);bb[1]=Math.min(bb[1],b[1]);bb[2]=Math.max(bb[2],b[2]);bb[3]=Math.max(bb[3],b[3]);});
+  const base='https://tigerweb.geo.census.gov/arcgis/rest/services/Census2020/tigerWMS_Census2020/MapServer/84/query';
+  let offset=0, feats=[];
+  while(true){
+    setStatus(`Loading ZIP boundaries… (${feats.length} so far)`);
+    const p=new URLSearchParams({where:'1=1',geometry:bb.join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',
+      outFields:'ZCTA5,INTPTLAT,INTPTLON',outSR:'4326',f:'geojson',resultOffset:String(offset),resultRecordCount:'1000',geometryPrecision:'5',maxAllowableOffset:generalize?'0.002':'0.0004'});
+    const r=await fetch(base+'?'+p.toString()); if(!r.ok) throw new Error('TIGERweb '+r.status);
+    const g=await r.json(); if(g.error) throw new Error('TIGERweb: '+JSON.stringify(g.error).slice(0,200));
+    feats=feats.concat(g.features||[]);
+    if(!(g.features&&g.features.length===1000)) break; offset+=1000; if(offset>20000) break;
+  }
+  const keep=feats.filter(f=>{if(!f.geometry)return false;const lat=+f.properties.INTPTLAT,lon=+f.properties.INTPTLON;const pt=(isFinite(lat)&&isFinite(lon))?[lon,lat]:centroidOf(f.geometry);const a=areaFeatures.find(a=>pointInGeom(pt,a.geometry));if(a)f.properties.county=a.properties.name;return !!a;});
+  keep.forEach(f=>{f.id=f.properties.ZCTA5;f.properties.name='ZIP '+f.properties.ZCTA5;f.properties.sqmi=geoAreaSqMi(f.geometry);});
+  return keep;
+}
+
+// ZIP -> city name (zippopotam.us, free, cached locally)
+let zipCity={}; try{zipCity=JSON.parse(localStorage.getItem('zipCity')||'{}');}catch(e){}
+async function lookupCities(zips){
+  const todo=zips.filter(z=>!(z in zipCity)); let done=0;
+  const worker=async()=>{while(todo.length){const z=todo.shift();try{const r=await fetch('https://api.zippopotam.us/us/'+z);
+      if(r.ok){const j=await r.json();const p=j.places&&j.places[0];zipCity[z]=p?p['place name']:'';}else zipCity[z]='';}catch(e){zipCity[z]='';}
+      if(++done%20===0)setStatus(`Looking up city names… ${done}/${zips.length}`);}};
+  await Promise.all(Array.from({length:8},worker));
+  try{localStorage.setItem('zipCity',JSON.stringify(zipCity));}catch(e){}
+}
+const zipLabel = z => zipCity[z] ? `ZIP ${z} (${zipCity[z]})` : `ZIP ${z}`;
+
+// ---------- Foursquare Open Places counts (pre-aggregated JSON: [{zip,cat,open,opened12,closed12}]) ----------
+let fsqRows=null, fsqMeta={};
+function fsqParse(json){
+  const rows=Array.isArray(json)?json:(json.rows||[]); fsqMeta=Array.isArray(json)?{}:(json.meta||{});
+  fsqRows=rows.map(r=>({zip:String(r.zip).padStart(5,'0'),cat:r.cat||'ALL',open:+r.open||0,opened12:+r.opened12||0,closed12:+r.closed12||0}));
+  const cats=[...new Set(fsqRows.map(r=>r.cat).filter(c=>c!=='ALL'))].sort();
+  const top=[...new Set(cats.map(c=>c.split(' > ')[0]))];
+  const sel=document.getElementById('fsqCat');
+  sel.innerHTML='<option value="ALL">All categories</option>'+top.map(t=>`<optgroup label="${t}"><option value="${t}">${t} (all)</option>${cats.filter(c=>c.startsWith(t+' > ')).map(c=>`<option value="${c}">${c.replace(t+' > ','')}</option>`).join('')}</optgroup>`).join('');
+  // autocomplete list of leaf category names (last segment), deduped
+  const leaves=[...new Set(cats.map(c=>c.split(' > ').pop()))].sort();
+  document.getElementById('fsqCats').innerHTML=leaves.map(l=>`<option value="${l.replace(/"/g,'&quot;')}">`).join('');
+  const zips=new Set(fsqRows.map(r=>r.zip));
+  setTimeout(equalizeSourcePanels,0);
+  document.getElementById('fsqInfo').textContent=`${fsqRows.length.toLocaleString()} rows · ${zips.size.toLocaleString()} ZIPs · ${cats.length.toLocaleString()} categories${fsqMeta.release?' · release '+fsqMeta.release:''}`;
+}
+function fsqCounts(){
+  // returns zip -> {estab, opened12, closed12, name} for the chosen category/text filter
+  const text=document.getElementById('fsqText').value.trim().toLowerCase(), cat=document.getElementById('fsqCat').value;
+  const match=r=> text ? (r.cat!=='ALL'&&r.cat.toLowerCase().includes(text)) : (cat==='ALL'?r.cat==='ALL':(r.cat===cat||r.cat.startsWith(cat+' > ')));
+  const out={};
+  fsqRows.forEach(r=>{if(!match(r))return;const o=out[r.zip]||(out[r.zip]={name:'ZIP '+r.zip,estab:0,emp:0,pay:0,opened12:0,closed12:0});o.estab+=r.open;o.opened12+=r.opened12;o.closed12+=r.closed12;});
+  return out;
+}
+try{const cached=localStorage.getItem('fsqCounts');if(cached){fsqParse(JSON.parse(cached));fsqLoadedState='manual';}}catch(e){}
+document.getElementById('fsqFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);fsqParse(j);try{localStorage.setItem('fsqCounts',rd.result);}catch(x){}setStatus(`Loaded ${f.name}: now click Load map.`,'ok');}catch(err){setStatus('Could not read that file as JSON: '+err.message,'err');}};rd.readAsText(f);};
+function equalizeSourcePanels(){
+  // give both source panels the same height so the card doesn't jump when toggling
+  const a=document.getElementById('countCard'), b=document.getElementById('fsqWrap');
+  const pa=a.style.display, pb=b.style.display;
+  a.style.minHeight=b.style.minHeight='0'; a.style.display=b.style.display='block';
+  const h=Math.max(a.offsetHeight,b.offsetHeight);
+  a.style.minHeight=b.style.minHeight=h+'px'; a.style.display=pa; b.style.display=pb;
+}
+let fsqLoadedState=null, fsqLoading=null;
+async function ensureFsqData(state){
+  if(!state) return false;
+  if(fsqRows && fsqLoadedState===state) return true;
+  if(fsqLoading) return fsqLoading;
+  const url=FSQ_DATA_URL.replace('{STATE}',ABBR[state]||state);
+  document.getElementById('fsqInfo').textContent='Loading Foursquare counts for '+(ABBR[state]||state)+'…';
+  fsqLoading=(async()=>{
+    try{
+      let j=null;
+      // prefer the gzipped file the monthly build produces; browsers can inflate it in-page
+      if(window.DecompressionStream){ try{ const rg=await fetch(url+'.gz'); if(rg.ok){ const txt=await new Response(rg.body.pipeThrough(new DecompressionStream('gzip'))).text(); j=JSON.parse(txt); } }catch(e){} }
+      if(!j){ const r=await fetch(url); if(!r.ok) throw new Error(r.status); j=await r.json(); }
+      fsqParse(j); fsqLoadedState=state; document.getElementById('fsqFallback').style.display='none'; return true; }
+    catch(e){ document.getElementById('fsqInfo').textContent='No Foursquare file found at '+url+'.'; document.getElementById('fsqFallback').style.display='block'; setTimeout(equalizeSourcePanels,0); return false; }
+    finally{ fsqLoading=null; }
+  })();
+  return fsqLoading;
+}
+function applySourceUI(){
+  const fsq=document.getElementById('source').value==='fsq';
+  document.getElementById('fsqWrap').style.display=fsq?'block':'none';
+  document.getElementById('countCard').style.display=fsq?'none':'block';
+  document.querySelectorAll('#metric option').forEach(o=>{const isF=o.classList.contains('fsqOnly');const censusOnly=['emp','avgpay'].includes(o.value);o.hidden=fsq?censusOnly:isF;});
+  const m=document.getElementById('metric'); if(m.selectedOptions[0].hidden) m.value='estab';
+  if(fsq && stateSel.value) ensureFsqData(stateSel.value);
+}
+document.getElementById('source').onchange=applySourceUI;
+document.querySelectorAll('#sourceSeg button').forEach(b=>b.onclick=()=>{document.getElementById('source').value=b.dataset.v;document.querySelectorAll('#sourceSeg button').forEach(x=>x.classList.toggle('on',x===b));applySourceUI();});
+(function(){const v=document.getElementById('source').value;document.querySelectorAll('#sourceSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));})();
+applySourceUI(); equalizeSourcePanels(); window.addEventListener('load',equalizeSourcePanels);
+
+function quantileBreaks(vals,k){const v=vals.filter(x=>x!=null&&!isNaN(x)&&(x>0||ALLOW_NEG)).sort((a,b)=>a-b);if(!v.length)return[];const b=[];for(let i=1;i<k;i++){b.push(v[Math.floor(i*v.length/k)]);}return [...new Set(b)];}
+let ALLOW_NEG=false;
+function colorFor(v,breaks){if(v==null||isNaN(v)||(v<=0&&!ALLOW_NEG))return '#d9d6cf';let i=0;while(i<breaks.length&&v>=breaks[i])i++;return COLORS[Math.min(i,COLORS.length-1)];}
+
+async function run(){
+  const btn=document.getElementById('go');btn.disabled=true;
+  const state=stateSel.value, year=+document.getElementById('year').value, sector=document.getElementById('sector').value,
+        naicsIn=document.getElementById('naics').value.trim(), metric=document.getElementById('metric').value, key=CENSUS_KEY;
+  const naics = naicsIn || sector;
+  try{localStorage.setItem('cbpmap',JSON.stringify({source:document.getElementById('source').value,state,year,sector,naics:naicsIn,metric,res:document.getElementById('res').value}));}catch(e){}
+  const res=document.getElementById('res').value;
+  const picked=getPickedCounties();
+  const countyFips = picked.length ? picked : null;
+  try{
+    if(!key) throw new Error('No Census API key configured.');
+    await loadCounties();
+    let feats, cbp, pop;
+    if(res==='zip'){
+      if(!state) throw new Error('Choose a state first, then pick one or more counties.');
+      const area = countiesGeo.features.filter(f=> countyFips ? countyFips.includes(f.id) : f.id.startsWith(state));
+      setStatus('Fetching ZIP Business Patterns data (all US ZIPs, cached)…');
+      const sizes=[...document.querySelectorAll('#sizes input:checked')].map(i=>i.value);
+      if(document.getElementById('source').value==='fsq'){
+        if(!(fsqRows && (fsqLoadedState===state || fsqLoadedState==='manual'))) await ensureFsqData(state);
+        if(!fsqRows) throw new Error('No Foursquare data for this state yet. Pick the counts file manually, or run the monthly data build.');
+        cbp=fsqCounts(); pop=await fetchZipPop(key);
+      } else {
+        [cbp,pop] = await Promise.all([fetchZBP(year,naics,key,sizes), fetchZipPop(key)]);
+      }
+      feats = await fetchZCTAs(area, !countyFips || countyFips.length>4);
+      if(!feats.length) throw new Error('No ZIP boundaries returned for that area.');
+      await lookupCities(feats.map(f=>f.id));
+      feats.forEach(f=>{f.properties.name=zipLabel(f.id); if(cbp[f.id]) cbp[f.id].name=zipLabel(f.id);});
+    } else {
+      setStatus('Fetching County Business Patterns data…');
+      [cbp,pop] = await Promise.all([fetchCBP(year,state,naics,key), fetchPop(state,key)]);
+      feats = countiesGeo.features.filter(f=> state==='US' ? !['60','66','69','72','78'].includes(f.id.slice(0,2)) : f.id.startsWith(state));
+    }
+    const data = feats.map(f=>{const d=cbp[f.id]||null;const p=pop[f.id]||0;let v=null;
+      if(d){ if(metric==='estab')v=d.estab; else if(metric==='emp')v=d.emp; else if(metric==='perk')v=p?d.estab/p*1000:null;
+             else if(metric==='persqmi')v=d.estab/f.properties.sqmi; else if(metric==='avgpay')v=d.emp?d.pay/d.emp:null;
+             else if(metric==='opened12')v=d.opened12; else if(metric==='closed12')v=d.closed12; else if(metric==='net12')v=d.opened12-d.closed12; else if(metric==='churn')v=d.estab?d.closed12/d.estab*100:null; }
+      return {f,d,p,v};});
+    ALLOW_NEG = metric==='net12';
+    const breaks = quantileBreaks(data.map(x=>x.v),COLORS.length);
+    if(layer) map.removeLayer(layer);
+    const metricLabel = document.getElementById('metric').selectedOptions[0].textContent;
+    layer = L.geoJSON({type:'FeatureCollection',features:data.map(x=>x.f)},{
+      style: f=>{const x=data.find(y=>y.f===f);return {weight:.6,color:'#ffffff',fillOpacity:.82,fillColor:colorFor(x.v,breaks)};},
+      onEachFeature:(f,l)=>{const x=data.find(y=>y.f===f);const d=x.d;
+        const name=(d&&d.name)||(res==='zip'?f.properties.name:f.properties.name+' County');
+        l.bindTooltip(`<div class="tip"><b>${name}</b><br>${metricLabel}: <b>${metric==='avgpay'?'$'+fmt(x.v):fmt1(x.v)}</b><br>${d&&d.opened12!=null?`Open businesses: ${fmt(d.estab)}<br>Opened last 12 mo: ${fmt(d.opened12)} · Closed: ${fmt(d.closed12)}`:`Establishments: ${d?fmt(d.estab):'suppressed / n.a.'}<br>Employees: ${d?fmt(d.emp):'-'}<br>Annual payroll: ${d?'$'+fmt(d.pay):'-'}`}<br>Population (ACS 2023): ${fmt(x.p)}</div>`,{sticky:true});
+        l.on('mouseover',()=>l.setStyle({weight:2,color:'#1d1b17'}));l.on('mouseout',()=>layer.resetStyle(l));l.on('click',()=>map.fitBounds(l.getBounds(),{padding:[20,20]}));}
+    }).addTo(map);
+    if(statesLayer) statesLayer.bringToFront();
+    map.fitBounds(layer.getBounds(),{padding:[10,10]});
+    renderLegend(breaks,metric); renderTop(data,metric,metricLabel); renderSummary(data,metric,metricLabel); renderDist(data,metric,metricLabel);
+    lastRun={data,metric,metricLabel,naics,year,state,sizes:[...document.querySelectorAll('#sizes input:checked')].map(i=>i.parentNode.textContent.trim()),breaks};
+    document.getElementById('csvBtn').disabled=false; document.getElementById('pngBtn').disabled=false;
+    redrawTerritories();
+    const have=data.filter(x=>x.d).length;
+    const isF=document.getElementById('source').value==='fsq';
+    setStatus(isF?`${have.toLocaleString()} of ${data.length.toLocaleString()} ZIPs with data · Foursquare Open Places · ${document.getElementById('fsqText').value.trim()||document.getElementById('fsqCat').value}`
+                 :`${have.toLocaleString()} of ${data.length.toLocaleString()} ${res==='zip'?'ZIPs':'counties'} with data · NAICS ${naics} · ${res==='zip'?'ZBP':'CBP'} ${year}`);
+  }catch(e){console.error(e);let m=e.message||String(e);
+    if(/Failed to fetch/i.test(m)) m='Could not reach the data service. Check your internet connection, then try again. (If you opened this file from a cloud preview, download it and open it in Chrome.)';
+    else if(/Census API 204|Unexpected response: $/i.test(m)) m='Census returned no data for that combination: try a broader NAICS code or a different year.';
+    else if(/Census API 4\d\d/.test(m)) m='Census API rejected the request: '+m.replace(/Census API \d+: /,'').replace(/<[^>]+>/g,'').slice(0,160);
+    setStatus(m,'err');}
+  btn.disabled=false;
+}
+
+function renderSummary(data,metric,metricLabel){
+  const el=document.getElementById('summary'); const isF=document.getElementById('source').value==='fsq';
+  const have=data.filter(x=>x.d); const estab=have.reduce((a,x)=>a+x.d.estab,0), emp=have.reduce((a,x)=>a+x.d.emp,0), pop=data.reduce((a,x)=>a+x.p,0), sqmi=data.reduce((a,x)=>a+x.f.properties.sqmi,0);
+  const counties=[...new Set(data.map(x=>x.f.properties.county).filter(Boolean))];
+  let k=`<div class="kpi"><b>${fmt(estab)}</b><span>${isF?'Open businesses':'Establishments'} in ${have.length} ZIPs</span></div>
+         <div class="kpi"><b>${fmt1(pop?estab/pop*1000:null)}</b><span>per 1,000 residents</span></div>
+         <div class="kpi"><b>${fmt1(sqmi?estab/sqmi:null)}</b><span>per square mile</span></div>`;
+  if(isF){const o=have.reduce((a,x)=>a+(x.d.opened12||0),0), c=have.reduce((a,x)=>a+(x.d.closed12||0),0);
+    k+=`<div class="kpi ${o-c>=0?'pos':'neg'}"><b>${o-c>=0?'+':''}${fmt(o-c)}</b><span>net change, 12 mo (${fmt(o)} opened · ${fmt(c)} closed)</span></div>`;}
+  else k+=`<div class="kpi"><b>${fmt(emp)}</b><span>employees (${fmt1(estab?emp/estab:null)} per establishment)</span></div>`;
+  el.innerHTML=`<h3>Area summary</h3><div class="kpis">${k}</div><div class="hint" style="margin-top:8px">${counties.length?counties.join(', ')+(counties.length===1?' County':' counties'):''} · ${fmt(pop)} residents · ${data.length-have.length} ZIPs with no data</div>`;
+  document.getElementById('rsub').textContent=metricLabel;
+}
+function renderDist(data,metric,metricLabel){
+  const el=document.getElementById('dist'); const v=data.map(x=>x.v).filter(x=>x!=null&&!isNaN(x)); if(v.length<4){el.innerHTML='';return;}
+  const f=metric==='avgpay'?(x=>'$'+fmt(x)):fmt1; const sorted=v.slice().sort((a,b)=>a-b); const med=sorted[Math.floor(sorted.length/2)];
+  const lo=Math.min(...v), hi=Math.max(...v), n=16, bins=new Array(n).fill(0); v.forEach(x=>{bins[Math.min(n-1,Math.floor((x-lo)/((hi-lo)||1)*n))]++;}); const mx=Math.max(...bins);
+  const medBin=Math.min(n-1,Math.floor((med-lo)/((hi-lo)||1)*n));
+  el.innerHTML=`<h3>Distribution across ZIPs</h3><div class="hint">${metricLabel}: median ${f(med)}, range ${f(lo)} to ${f(hi)}</div>
+    <div class="hist">${bins.map((b,i)=>`<i class="${i===medBin?'hi':''}" style="height:${Math.max(3,b/mx*100)}%" title="${b} ZIPs"></i>`).join('')}</div><div class="histx"><span>${f(lo)}</span><span>median</span><span>${f(hi)}</span></div>`;
+}
+function renderTerrCompare(){
+  const el=document.getElementById('terrCompare'); const on=territories.filter(t=>t.on); if(!lastRun||!on.length){el.innerHTML='';return;}
+  const isF=document.getElementById('source').value==='fsq'; const total=lastRun.data.reduce((a,x)=>a+(x.d?x.d.estab:0),0);
+  const rows=on.map(t=>{let e=0,emp=0,o=0,c=0,n=0,p=0;lastRun.data.forEach(x=>{if(!t.zips.includes(x.f.id))return;p+=x.p;if(x.d){e+=x.d.estab;emp+=x.d.emp;o+=x.d.opened12||0;c+=x.d.closed12||0;n++;}});return {t,e,emp,o,c,n,p};});
+  el.innerHTML=`<h3>Territory comparison</h3><table class="tc"><tr><th>Territory</th><th class="n">${isF?'Open':'Estab.'}</th><th class="n">Share</th><th class="n">${isF?'Net 12mo':'Per 1k'}</th></tr>`+
+    rows.map(r=>`<tr><td><span class="sw" style="background:${r.t.color}"></span>${r.t.name}<div class="hint" style="font-size:11px">${r.n} of ${r.t.zips.length} ZIPs loaded</div></td><td class="n">${fmt(r.e)}</td><td class="n">${total?(r.e/total*100).toFixed(1)+'%':'—'}</td><td class="n">${isF?((r.o-r.c>=0?'+':'')+fmt(r.o-r.c)):fmt1(r.p?r.e/r.p*1000:null)}</td></tr>`).join('')+`</table>`;
+}
+function renderLegend(breaks,metric){const el=document.getElementById('legend');const f=metric==='avgpay'?(v=>'$'+fmt(v)):fmt1;let h='<h3>Legend (quantiles)</h3>';
+  const edges=[ALLOW_NEG?Math.min(0,...breaks,-1):0,...breaks];edges.forEach((lo,i)=>{const hi=breaks[i];h+=`<div class="row"><span class="sw" style="background:${COLORS[Math.min(i,COLORS.length-1)]}"></span>${hi!=null?`${f(lo)} – ${f(hi)}`:`${f(lo)}+`}</div>`;});
+  h+='<div class="row"><span class="sw" style="background:#d9d6cf"></span>No data / suppressed</div>';el.innerHTML=h;el.className='rcard show';}
+function renderTop(data,metric,label){const el=document.getElementById('top');const top=data.filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,10);
+  const mx=top.length?Math.max(...top.map(x=>x.v)):1;
+  el.innerHTML=`<h3>Top 10 – ${label}</h3><ol>${top.map((x,i)=>`<li data-i="${i}"><span class="bar" style="width:${Math.max(4,x.v/mx*100).toFixed(1)}%"></span><span>${(x.d&&x.d.name)||x.f.properties.name}</span><b>${metric==='avgpay'?'$'+fmt(x.v):fmt1(x.v)}</b></li>`).join('')}</ol>`;
+  el.querySelectorAll('li').forEach(li=>li.onclick=()=>{const x=top[+li.dataset.i];layer.eachLayer(l=>{if(l.feature===x.f){map.fitBounds(l.getBounds(),{padding:[20,20]});l.openTooltip(l.getBounds().getCenter());}});});}
+
+document.getElementById('go').onclick=run;
+
+// ---------- Territory overlays ----------
+map.createPane('territory'); map.getPane('territory').style.zIndex=450; map.getPane('territory').style.pointerEvents='none';
+const terrRenderer=L.canvas({pane:'territory'});
+const zctaGeom={};           // zip -> simplified feature from county loads (heat map only)
+const zctaFull={};           // zip -> full-precision feature for territory merging (edges must match exactly)
+let territories=[]; try{territories=JSON.parse(localStorage.getItem('territories')||'[]');}catch(e){}
+const terrLayers={};
+function saveTerr(){try{localStorage.setItem('territories',JSON.stringify(territories));}catch(e){}}
+function parseZips(txt){return [...new Set((txt.match(/\b\d{5}\b/g)||[]))];}
+async function fetchZCTAsByIds(zips){
+  const need=zips.filter(z=>!zctaFull[z]); if(!need.length) return;
+  const base='https://tigerweb.geo.census.gov/arcgis/rest/services/Census2020/tigerWMS_Census2020/MapServer/84/query';
+  for(let i=0;i<need.length;i+=80){
+    const chunk=need.slice(i,i+80);
+    const p=new URLSearchParams({where:`ZCTA5 IN (${chunk.map(z=>"'"+z+"'").join(',')})`,outFields:'ZCTA5',outSR:'4326',f:'geojson',geometryPrecision:'6'});
+    const r=await fetch(base+'?'+p.toString()); if(!r.ok) throw new Error('TIGERweb '+r.status);
+    const g=await r.json(); (g.features||[]).forEach(f=>{if(f.geometry){f.id=f.properties.ZCTA5;zctaFull[f.id]=f;}});
+  }
+}
+function territoryStats(t){
+  if(!lastRun) return '';
+  let estab=0,emp=0,n=0; lastRun.data.forEach(x=>{if(t.zips.includes(x.f.id)&&x.d){estab+=x.d.estab;emp+=x.d.emp;n++;}});
+  return n?`${fmt(estab)} establishments · ${fmt(emp)} employees in ${n} loaded ZIPs`:'no loaded ZIPs in current view';
+}
+async function drawTerritory(t){
+  if(terrLayers[t.id]){map.removeLayer(terrLayers[t.id]);delete terrLayers[t.id];}
+  if(!t.on) return;
+  try{ await fetchZCTAsByIds(t.zips); }catch(e){ setStatus('Territory boundaries: '+e.message,true); return; }
+  const feats=t.zips.map(z=>zctaFull[z]).filter(Boolean); t.missing=t.zips.filter(z=>!zctaFull[z]);
+  if(!feats.length) return;
+  let shape;
+  try{
+    shape = feats.length===1 ? turf.feature(feats[0].geometry) : turf.union(turf.featureCollection(feats.map(f=>turf.feature(f.geometry))));
+    // drop sliver holes left by near-coincident edges (anything under ~0.02 sq mi)
+    const clean=poly=>[poly[0],...poly.slice(1).filter(h=>turf.area(turf.polygon([h]))>50000)];
+    if(shape.geometry.type==='Polygon') shape.geometry.coordinates=clean(shape.geometry.coordinates);
+    else if(shape.geometry.type==='MultiPolygon') shape.geometry.coordinates=shape.geometry.coordinates.filter(p=>turf.area(turf.polygon([p[0]]))>50000).map(clean);
+  }catch(e){ console.warn('union failed',e); shape = turf.featureCollection(feats.map(f=>turf.feature(f.geometry))); }
+  // non-interactive so ZIP hover/click underneath still works; stats live in the sidebar list
+  const layer=L.geoJSON(shape,{pane:'territory',renderer:terrRenderer,interactive:false,
+    style:{color:t.color,weight:3.5,opacity:.95,fillColor:t.color,fillOpacity:.22}});
+  layer.addTo(map); terrLayers[t.id]=layer;
+}
+function renderTerrList(){
+  const el=document.getElementById('terrList');
+  el.innerHTML=territories.map(t=>`<div class="titem" data-id="${t.id}"><input type="checkbox" ${t.on?'checked':''} title="Show / hide"><input type="color" class="sw" value="${t.color}" title="Change color">
+    <span class="nm" title="Click to zoom">${t.name}<small>${t.zips.length} ZIPs${t.missing&&t.missing.length?` · ${t.missing.length} not found`:''}${lastRun?' · '+territoryStats(t):''}</small></span><span class="x" title="Remove">×</span></div>`).join('');
+  el.querySelectorAll('.titem').forEach(row=>{const t=territories.find(x=>x.id===row.dataset.id);
+    row.querySelector('input[type=checkbox]').onchange=e=>{t.on=e.target.checked;saveTerr();drawTerritory(t);renderTerrCompare();};
+    row.querySelector('.sw').oninput=e=>{t.color=e.target.value;saveTerr();const l=terrLayers[t.id];if(l)l.setStyle({color:t.color,fillColor:t.color});};
+    row.querySelector('.nm').onclick=()=>{const l=terrLayers[t.id];if(l)map.fitBounds(l.getBounds(),{padding:[20,20]});};
+    row.querySelector('.x').onclick=()=>{if(terrLayers[t.id])map.removeLayer(terrLayers[t.id]);delete terrLayers[t.id];territories=territories.filter(x=>x!==t);saveTerr();renderTerrList();renderTerrCompare();};});
+}
+document.getElementById('terrAdd').onclick=async()=>{
+  const zips=parseZips(document.getElementById('terrZips').value); if(!zips.length){setStatus('No 5-digit ZIP codes found in the box.',true);return;}
+  const name=document.getElementById('terrName').value.trim()||`Territory ${territories.length+1}`;
+  const t={id:String(Date.now()),name,color:document.getElementById('terrColor').value,zips,on:true,missing:[]};
+  territories.push(t); saveTerr(); document.getElementById('terrZips').value=''; document.getElementById('terrName').value='';
+  setStatus(`Drawing ${name} (${zips.length} ZIPs)…`); await drawTerritory(t); renderTerrList(); setStatus(`${name}: ${zips.length} ZIPs${t.missing.length?', '+t.missing.length+' not found: '+t.missing.slice(0,8).join(', '):''}`);
+  const l=terrLayers[t.id]; if(l&&!lastRun) map.fitBounds(l.getBounds(),{padding:[20,20]});
+};
+async function redrawTerritories(){for(const t of territories){await drawTerritory(t);} renderTerrList(); renderTerrCompare();}
+loadCounties().then(redrawTerritories).catch(()=>{});
+
+// ---------- Export ----------
+function stateName(fips){const s=STATES.find(x=>x[0]===fips);return s?s[1]:fips;}
+function sectorLabel(){const n=document.getElementById('naics').value.trim();return n?('NAICS '+n):document.getElementById('sector').selectedOptions[0].textContent;}
+function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+document.getElementById('csvBtn').onclick=()=>{
+  if(!lastRun)return;const {data,metric,metricLabel,naics,year}=lastRun;
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const head=['ZIP','City','County','Establishments','Employees','Annual payroll ($)','Population (ACS 2023)','Sq mi','Estab per 1k residents','Estab per sq mi','Avg payroll per employee ($)',metricLabel];
+  const rows=data.map(x=>{const d=x.d||{};const z=x.f.id;return [z,zipCity[z]||'',x.f.properties.county||'',x.d?d.estab:'',x.d?d.emp:'',x.d?Math.round(d.pay):'',x.p||'',x.f.properties.sqmi.toFixed(2),
+    (x.d&&x.p)?(d.estab/x.p*1000).toFixed(2):'',x.d?(d.estab/x.f.properties.sqmi).toFixed(2):'',(x.d&&d.emp)?Math.round(d.pay/d.emp):'',x.v==null?'':(metric==='avgpay'?Math.round(x.v):+x.v.toFixed(2))];});
+  rows.sort((a,b)=>(b[3]||0)-(a[3]||0));
+  const csv=[head,...rows].map(r=>r.map(q).join(',')).join('\r\n');
+  downloadBlob(new Blob(['\ufeff'+csv],{type:'text/csv'}),`zip-business-density-${lastRun.state}-${naics}-${year}.csv`);
+};
+document.getElementById('pngBtn').onclick=()=>{
+  if(!lastRun)return;const cont=document.getElementById('map');const W=cont.clientWidth,H=cont.clientHeight,scale=2;
+  const out=document.createElement('canvas');out.width=W*scale;out.height=(H+70)*scale;const ctx=out.getContext('2d');ctx.scale(scale,scale);
+  ctx.fillStyle='#e9e6df';ctx.fillRect(0,0,W,H);
+  const cr=cont.getBoundingClientRect();
+  cont.querySelectorAll('canvas').forEach(c=>{const r=c.getBoundingClientRect();ctx.drawImage(c,r.left-cr.left,r.top-cr.top,r.width,r.height);});
+  // legend
+  const {breaks,metric,metricLabel,naics,year,state,sizes}=lastRun;const f=metric==='avgpay'?(v=>'$'+fmt(v)):fmt1;
+  const edges=[0,...breaks];const lx=12,ly=H-16-edges.length*18-22;ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(lx-8,ly-24,230,edges.length*18+40);
+  ctx.fillStyle='#1d1b17';ctx.font='bold 12px system-ui,sans-serif';ctx.fillText(metricLabel,lx,ly-8);ctx.font='11px system-ui,sans-serif';
+  edges.forEach((lo,i)=>{ctx.fillStyle=COLORS[Math.min(i,COLORS.length-1)];ctx.fillRect(lx,ly+i*18,22,14);ctx.fillStyle='#1d1b17';const hi=breaks[i];ctx.fillText(hi!=null?`${f(lo)} – ${f(hi)}`:`${f(lo)}+`,lx+30,ly+i*18+11);});
+  // footer
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,H,W,70);ctx.fillStyle='#1d1b17';ctx.font='bold 15px system-ui,sans-serif';
+  const counties=[...new Set(lastRun.data.map(x=>x.f.properties.county).filter(Boolean))];
+  ctx.fillText(`${sectorLabel()}: ${counties.length&&counties.length<=4?counties.join(', ')+' County':stateName(state)}${sizes.length?': '+sizes.join(', ')+' employees':''}`,12,H+24);
+  const onT=territories.filter(t=>t.on&&terrLayers[t.id]); if(onT.length){ctx.font='12px system-ui,sans-serif';let x=W-12;onT.slice().reverse().forEach(t=>{const w=ctx.measureText(t.name).width;x-=w;ctx.fillStyle='#1d1b17';ctx.fillText(t.name,x,H+24);x-=18;ctx.fillStyle=t.color;ctx.fillRect(x,H+13,12,12);x-=16;});}
+  ctx.font='11px system-ui,sans-serif';ctx.fillStyle='#6b665c';ctx.fillText(`Source: ${document.getElementById('source').value==='fsq'?'Foursquare Open Source Places (Apache 2.0)'+(fsqMeta.release?' release '+fsqMeta.release:''):'U.S. Census Bureau, ZIP Code Business Patterns '+year}; ACS 5-year population.${CREDIT?' · '+CREDIT:''}`,12,H+46);
+  out.toBlob(b=>{downloadBlob(b,`zip-business-density-${state}-${naics}-${year}.png`);
+    try{if(navigator.clipboard&&window.ClipboardItem)navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>setStatus('PNG saved and copied to clipboard.')).catch(()=>{});}catch(e){}},'image/png');
+};
+
+// County picker for ZIP mode: checkbox list, selections saved per state
+const resSel=document.getElementById('res'), countyBox=document.getElementById('county'), countyWrap=document.getElementById('countyWrap');
+let savedPicks={}; try{savedPicks=JSON.parse(localStorage.getItem('countyPicks')||'{}');}catch(e){}
+function getPickedCounties(){return [...countyBox.querySelectorAll('input[data-id]:checked')].map(i=>i.dataset.id);}
+function savePicks(){savedPicks[stateSel.value]=getPickedCounties();try{localStorage.setItem('countyPicks',JSON.stringify(savedPicks));}catch(e){}
+  const all=countyBox.querySelector('#cWhole'); if(all) all.checked = getPickedCounties().length===0;}
+async function refreshCounties(){
+  countyWrap.style.display = resSel.value==='zip' ? 'block' : 'none';
+  if(resSel.value!=='zip' || !stateSel.value){countyBox.innerHTML='';countyWrap.style.display='none';return;}
+  try{ await loadCounties(); }catch(e){ setStatus('Could not load county list: '+e.message,true); return; }
+  const list=countiesGeo.features.filter(f=>f.id.startsWith(stateSel.value)).map(f=>[f.id,f.properties.name]).sort((a,b)=>a[1].localeCompare(b[1]));
+  const picks = savedPicks[stateSel.value] || [];
+  countyBox.innerHTML = `<label class="all"><input type="checkbox" id="cWhole" ${picks.length?'':'checked'}> Whole state (slower)</label>` +
+    list.map(([id,n])=>`<label><input type="checkbox" data-id="${id}" ${picks.includes(id)?'checked':''}> ${n}</label>`).join('');
+  countyBox.querySelectorAll('input[data-id]').forEach(i=>i.onchange=savePicks);
+  countyBox.querySelector('#cWhole').onchange=e=>{if(e.target.checked){countyBox.querySelectorAll('input[data-id]').forEach(i=>i.checked=false);}savePicks();};
+  setStatus('');
+}
+document.getElementById('cClear').onclick=()=>{countyBox.querySelectorAll('input[data-id]').forEach(i=>i.checked=false);savePicks();};
+document.getElementById('cAll').onclick=()=>{countyBox.querySelectorAll('input[data-id]').forEach(i=>i.checked=true);savePicks();};
+resSel.onchange=refreshCounties; stateSel.onchange=()=>{refreshCounties(); if(document.getElementById('source').value==='fsq') ensureFsqData(stateSel.value);};
+refreshCounties();
+</script>
+</body>
+</html>
