@@ -330,7 +330,7 @@ function renderTop(data,metric,label){const el=document.getElementById('top');co
 document.getElementById('go').onclick=run;
 
 // ---------- Territory overlays ----------
-map.createPane('territory'); map.getPane('territory').style.zIndex=450;
+map.createPane('territory'); map.getPane('territory').style.zIndex=450; map.getPane('territory').style.pointerEvents='none';
 const terrRenderer=L.canvas({pane:'territory'});
 const zctaGeom={};           // zip -> simplified feature from county loads (heat map only)
 const zctaFull={};           // zip -> full-precision feature for territory merging (edges must match exactly)
