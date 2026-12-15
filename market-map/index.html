@@ -62,7 +62,14 @@ button:hover{filter:brightness(1.07)}button:active{transform:translateY(1px)}but
 #top li:hover{color:var(--accent)}#top b{float:right;font-variant-numeric:tabular-nums}
 #terr .sub{margin:6px 0 10px;font-size:13px}
 #terrZips{height:84px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:13px}
-.trow{display:flex;gap:8px;margin-top:8px}.trow input[type=text]{flex:1}.trow input[type=color]{width:44px;padding:3px;height:42px;border-radius:10px}
+.trow{display:flex;gap:8px;margin-top:8px}.trow input[type=text]{flex:1}
+.cpick{display:inline-flex;align-items:center;gap:7px;flex:none;height:42px;padding:0 10px 0 8px;margin:0;border:1px solid #cfcabf;border-radius:10px;background:#fff;cursor:pointer;font-size:13px;font-weight:600;color:#33302a;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:border-color .15s,background .15s,box-shadow .15s;user-select:none}
+.cpick:hover{border-color:var(--accent2);background:#f3f6fa;box-shadow:0 2px 6px -2px rgba(31,78,121,.35)}
+.cpick:focus-within{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(31,78,121,.15)}
+.cpick input[type=color]{width:22px;height:22px;padding:0;margin:0;border:0;border-radius:50%;background:none;cursor:pointer;flex:none;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(0,0,0,.18)}
+.cpick input[type=color]::-webkit-color-swatch-wrapper{padding:0}.cpick input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}.cpick input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+.cpick svg{flex:none;color:var(--muted)}.cpick:hover svg{color:var(--accent2)}
+.cpick.sm{height:30px;padding:0 7px 0 6px;gap:5px;border-radius:8px}.cpick.sm input[type=color]{width:18px;height:18px}
 #terr button.add{background:var(--accent2);padding:11px;font-size:14px;margin-top:10px;box-shadow:0 6px 14px -8px rgba(31,78,121,.7)}
 #terrList{margin-top:10px;font-size:13.5px}.titem{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.titem:last-child{border-bottom:0}
 .titem input[type=checkbox]{width:auto;margin:0;transform:scale(1.15)}.titem .sw{width:24px;height:24px;padding:0;border:0;border-radius:50%;flex:none;cursor:pointer;background:none}
@@ -249,7 +256,7 @@ button{letter-spacing:.005em}
       <h3><span class="num">+</span>Territory overlays</h3>
       <p class="sub">Paste ZIP codes in any format: commas, spaces, lines, or a whole spreadsheet column. Each territory draws as a merged outline you can toggle, recolor, or remove.</p>
       <textarea id="terrZips" placeholder="92801, 92802 92804&#10;92805&#10;..."></textarea>
-      <div class="trow"><input type="text" id="terrName" placeholder="Territory name (e.g. OC North package)"><input type="color" id="terrColor" value="#1f4e79"></div>
+      <div class="trow"><input type="text" id="terrName" placeholder="Territory name (e.g. OC North package)"><label class="cpick" title="Pick a color for this territory"><input type="color" id="terrColor" value="#1f4e79"><span>Color</span><svg width="10" height="7" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></label></div>
       <button class="add" id="terrAdd">Add territory</button>
       <div id="terrList"></div>
     </div>
@@ -669,7 +676,7 @@ async function drawTerritory(t){
 }
 function renderTerrList(){
   const el=document.getElementById('terrList');
-  el.innerHTML=territories.map(t=>`<div class="titem" data-id="${t.id}"><input type="checkbox" ${t.on?'checked':''} title="Show / hide"><input type="color" class="sw" value="${t.color}" title="Change color">
+  el.innerHTML=territories.map(t=>`<div class="titem" data-id="${t.id}"><input type="checkbox" ${t.on?'checked':''} title="Show / hide"><label class="cpick sm" title="Change color"><input type="color" class="sw" value="${t.color}" aria-label="Change color"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 1.8l2.7 2.7-8.4 8.4-3.4.7.7-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></label>
     <span class="nm" title="Click to zoom">${t.name}<small>${t.zips.length} ZIPs${t.missing&&t.missing.length?` · ${t.missing.length} not found`:''}${lastRun?' · '+territoryStats(t):''}</small></span><span class="x" title="Remove">×</span></div>`).join('');
   el.querySelectorAll('.titem').forEach(row=>{const t=territories.find(x=>x.id===row.dataset.id);
     row.querySelector('input[type=checkbox]').onchange=e=>{t.on=e.target.checked;saveTerr();drawTerritory(t);renderTerrCompare();};
