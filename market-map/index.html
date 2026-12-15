@@ -12,7 +12,7 @@
 <style>
 :root{--bg:#eeede8;--panel:#f6f5f1;--card:#ffffff;--ink:#1c1b18;--muted:#6a665d;--line:#e2dfd7;--accent:#c2561f;--accent2:#1f4e79;--navy:#17304a}
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;color:var(--ink);background:var(--bg)}
-#app{display:grid;grid-template-columns:480px 1fr 340px;height:100vh}
+#app{display:grid;grid-template-columns:480px 1fr 420px;height:100vh}
 #side{background:var(--panel);border-right:1px solid var(--line);padding:0 22px 28px;overflow-y:auto;position:relative}
 .hd{margin:0 -22px 4px;padding:24px 24px 20px;background:linear-gradient(135deg,#17304a 0%,#1f4e79 70%,#2b5f8c 100%);color:#fff}
 h1{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0;color:#fff}
@@ -82,7 +82,7 @@ button:hover{filter:brightness(1.07)}button:active{transform:translateY(1px)}but
 .rcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
 .rcard:empty{display:none}.rcard h3{margin-bottom:8px}
 #legend{position:static;right:auto;bottom:auto;backdrop-filter:none;box-shadow:0 1px 2px rgba(0,0,0,.03);min-width:0;display:none}#legend.show{display:block}
-.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
 .kpi b{display:block;font-size:17px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.kpi span{font-size:11px;color:var(--muted);line-height:1.3;display:block;margin-top:2px}
 .kpi.pos b{color:#2e7d32}.kpi.neg b{color:#c62828}
 .hist{display:flex;align-items:flex-end;gap:2px;height:64px;margin-top:6px}.hist i{flex:1;background:#f2ac6a;border-radius:2px 2px 0 0;min-height:2px}.hist i.hi{background:#a94418}
@@ -90,8 +90,12 @@ button:hover{filter:brightness(1.07)}button:active{transform:translateY(1px)}but
 table.tc{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}table.tc th{text-align:left;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:4px 4px 6px;border-bottom:1px solid var(--line)}
 table.tc td{padding:6px 4px;border-bottom:1px solid #f0eee8;vertical-align:middle}table.tc td.n{text-align:right}table.tc tr:last-child td{border-bottom:0}
 table.tc .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
-@media (max-width:1300px){#app{grid-template-columns:420px 1fr 300px}}
+@media (max-width:1400px){#app{grid-template-columns:440px 1fr 360px}}
 @media (max-width:1100px){#app{grid-template-columns:400px 1fr}#right{display:none}}
+.card.shade{background:linear-gradient(180deg,#fff7ef,#fffaf5);border-color:#efd3bd}
+.card.shade h3{color:#8a3a10}.card.shade h3 .num{background:var(--accent)}
+.card.shade select{border-color:#ecc9ad;background-color:#fff}
+.card.shade select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(194,86,31,.15)}
 /* ---- typography & polish pass ---- */
 html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 body{font-feature-settings:"cv11","ss01","tnum"}
@@ -161,20 +165,6 @@ button{letter-spacing:.005em}
       <button type="button" data-v="fsq"><b>Foursquare</b><small>Current listings<br>All storefronts, monthly refresh</small></button>
     </div>
 
-    <div class="sub-sec">
-    <label for="metric">Shade ZIPs by</label>
-    <select id="metric">
-      <option value="estab" selected>Businesses (count)</option>
-      <option value="perk">Businesses per 1,000 residents</option>
-      <option value="persqmi">Businesses per square mile</option>
-      <option value="emp">Employees (count)</option>
-      <option value="avgpay">Avg annual payroll per employee ($)</option>
-      <option value="opened12" class="fsqOnly" hidden>Opened in last 12 months</option>
-      <option value="closed12" class="fsqOnly" hidden>Closed in last 12 months</option>
-      <option value="net12" class="fsqOnly" hidden>Net change, last 12 months (opened − closed)</option>
-      <option value="churn" class="fsqOnly" hidden>Churn % (closed ÷ open)</option>
-    </select>
-    </div>
 
     <div id="countCard" class="sub-sec"><div class="sec-h"><span class="tag">Census</span>Industry &amp; size</div>
     <label for="year">Data year</label>
@@ -230,6 +220,21 @@ button{letter-spacing:.005em}
     <datalist id="fsqCats"></datalist>
     </div>
 
+    </div>
+
+    <div class="card shade"><h3><span class="num">3</span>Shade</h3>
+    <label for="metric">Shade ZIPs by <span class="hint">changes redraw the map instantly</span></label>
+    <select id="metric">
+      <option value="estab" selected>Businesses (count)</option>
+      <option value="perk">Businesses per 1,000 residents</option>
+      <option value="persqmi">Businesses per square mile</option>
+      <option value="emp">Employees (count)</option>
+      <option value="avgpay">Avg annual payroll per employee ($)</option>
+      <option value="opened12" class="fsqOnly" hidden>Opened in last 12 months</option>
+      <option value="closed12" class="fsqOnly" hidden>Closed in last 12 months</option>
+      <option value="net12" class="fsqOnly" hidden>Net change, last 12 months (opened − closed)</option>
+      <option value="churn" class="fsqOnly" hidden>Churn % (closed ÷ open)</option>
+    </select>
     </div>
 
     <div class="actions">
@@ -370,7 +375,13 @@ function bboxOf(geom){let x0=180,y0=90,x1=-180,y1=-90;const polys=geom.type==='P
 function pointInRing(pt,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const[xi,yi]=ring[i],[xj,yj]=ring[j];if(((yi>pt[1])!==(yj>pt[1]))&&(pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi))inside=!inside;}return inside;}
 function pointInGeom(pt,geom){const polys=geom.type==='Polygon'?[geom.coordinates]:geom.coordinates;return polys.some(p=>pointInRing(pt,p[0])&&!p.slice(1).some(h=>pointInRing(pt,h)));}
 function centroidOf(geom){const polys=geom.type==='Polygon'?[geom.coordinates]:geom.coordinates;let best=polys[0][0],ba=0;polys.forEach(p=>{const a=ringArea(p[0]);if(a>ba){ba=a;best=p[0];}});let sx=0,sy=0;best.forEach(([x,y])=>{sx+=x;sy+=y;});return [sx/best.length,sy/best.length];}
+const zctaAreaCache={};
 async function fetchZCTAs(areaFeatures,generalize){
+  const ck=areaFeatures.map(f=>f.id).sort().join(',')+'|'+(generalize?1:0);
+  if(zctaAreaCache[ck]) return zctaAreaCache[ck];
+  const res=await fetchZCTAsUncached(areaFeatures,generalize); zctaAreaCache[ck]=res; return res;
+}
+async function fetchZCTAsUncached(areaFeatures,generalize){
   // areaFeatures: county features defining the area. Query TIGERweb by envelope, then keep ZCTAs whose centroid falls inside.
   const bb=[180,90,-180,-90];areaFeatures.forEach(f=>{const b=bboxOf(f.geometry);bb[0]=Math.min(bb[0],b[0]);bb[1]=Math.min(bb[1],b[1]);bb[2]=Math.max(bb[2],b[2]);bb[3]=Math.max(bb[3],b[3]);});
   const base='https://tigerweb.geo.census.gov/arcgis/rest/services/Census2020/tigerWMS_Census2020/MapServer/84/query';
@@ -576,6 +587,7 @@ function renderTop(data,metric,label){const el=document.getElementById('top');co
   el.querySelectorAll('li').forEach(li=>li.onclick=()=>{const x=top[+li.dataset.i];layer.eachLayer(l=>{if(l.feature===x.f){map.fitBounds(l.getBounds(),{padding:[20,20]});l.openTooltip(l.getBounds().getCenter());}});});}
 
 document.getElementById('go').onclick=run;
+document.getElementById('metric').addEventListener('change',()=>{ if(lastRun && !document.getElementById('go').disabled) run(); });
 
 // ---------- Territory overlays ----------
 map.createPane('territory'); map.getPane('territory').style.zIndex=450; map.getPane('territory').style.pointerEvents='none';
