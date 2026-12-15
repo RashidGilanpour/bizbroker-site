@@ -11,16 +11,27 @@
 <style>
 :root{--bg:#f6f4ef;--panel:#ffffff;--ink:#1d1b17;--muted:#6b665c;--line:#e3dfd6;--accent:#b4531f;--accent2:#1f4e79}
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-#app{display:grid;grid-template-columns:330px 1fr;height:100vh}
-#side{background:var(--panel);border-right:1px solid var(--line);padding:18px 18px 24px;overflow-y:auto}
-h1{font-size:18px;margin:0 0 4px}.sub{font-size:12px;color:var(--muted);margin:0 0 16px;line-height:1.4}
-label{display:block;font-size:12px;font-weight:600;margin:12px 0 4px;color:#3a362f}
-select,input{width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:#fff}
-button{width:100%;margin-top:14px;padding:11px;border:0;border-radius:6px;background:var(--accent);color:#fff;font-size:14px;font-weight:600;cursor:pointer}
-button:disabled{opacity:.55;cursor:wait}
-#status{font-size:12px;color:var(--muted);margin-top:10px;min-height:18px;line-height:1.4}#status.err{color:#a3261b}
-#legend{margin-top:16px;font-size:12px}#legend .row{display:flex;align-items:center;gap:8px;margin:3px 0}#legend .sw{width:22px;height:14px;border-radius:2px;border:1px solid rgba(0,0,0,.1)}
-#top{margin-top:16px;font-size:12px}#top h3{font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+#app{display:grid;grid-template-columns:420px 1fr;height:100vh}
+#side{background:var(--panel);border-right:1px solid var(--line);padding:22px 22px 28px;overflow-y:auto}
+h1{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}.sub{font-size:12.5px;color:var(--muted);margin:0 0 14px;line-height:1.45}
+.card{background:#faf9f6;border:1px solid var(--line);border-radius:10px;padding:12px 14px 14px;margin-top:14px}
+.card h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 2px;font-weight:700}
+label{display:block;font-size:12px;font-weight:600;margin:12px 0 5px;color:#3a362f}.card>label:first-of-type{margin-top:8px}
+select,input,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff;color:var(--ink)}
+select:focus,input:focus,textarea:focus{outline:2px solid #e9c7b2;border-color:var(--accent)}
+button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:filter .15s}
+button:hover{filter:brightness(1.08)}button:disabled{opacity:.55;cursor:wait}
+#status{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.45;font-weight:500;background:#f1efe9;color:#3a362f;border-left:4px solid #b9b3a7;display:none}
+#status.show{display:flex;gap:9px;align-items:flex-start}
+#status.busy{background:#eef3f9;border-left-color:var(--accent2);color:#1f3a57}
+#status.ok{background:#eaf4ea;border-left-color:#2e7d32;color:#1f4d22}
+#status.err{background:#fbe9e7;border-left-color:#c62828;color:#8a1c14;font-weight:600}
+#status .ic{flex:none;width:16px;height:16px;margin-top:1px}
+.spin{border:2px solid #c9d7e6;border-top-color:var(--accent2);border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1000;max-width:70%;padding:10px 16px;border-radius:8px;font-size:13.5px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.18);display:none;pointer-events:none}
+#toast.busy{display:block;background:#1f4e79;color:#fff}#toast.ok{display:block;background:#2e7d32;color:#fff}#toast.err{display:block;background:#c62828;color:#fff}
+#legend{margin-top:16px;font-size:12px;background:#faf9f6;border:1px solid var(--line);border-radius:10px;padding:10px 12px}#legend .row{display:flex;align-items:center;gap:8px;margin:3px 0}#legend .sw{width:22px;height:14px;border-radius:2px;border:1px solid rgba(0,0,0,.1)}
+#top{margin-top:12px;font-size:12px;background:#faf9f6;border:1px solid var(--line);border-radius:10px;padding:10px 12px}#top h3{font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 #top ol{margin:0;padding-left:18px}#top li{margin:3px 0;cursor:pointer}#top li:hover{color:var(--accent)}#top b{float:right;font-variant-numeric:tabular-nums}
 #map{height:100vh;background:#e9e6df}
 .tip{font-size:12px;line-height:1.45}.tip b{font-size:13px}
@@ -38,18 +49,22 @@ button:disabled{opacity:.55;cursor:wait}
 
     <select id="res" style="display:none"><option value="zip" selected>ZIP code (ZCTA)</option></select>
 
+    <div class="card"><h2>Area</h2>
     <label for="state">State</label>
     <select id="state"></select>
 
     <div id="countyWrap" style="display:none">
       <label>Counties — check as many as you like</label>
-      <style>#county{height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;font-size:13px}
+      <style>#county{height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;font-size:13px}
       #county label{display:flex;align-items:center;gap:7px;font-weight:400;margin:0;padding:3px 0;cursor:pointer}#county input{width:auto;margin:0}
       #county .all{font-weight:600;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:4px}
       .cbar{display:flex;gap:8px;margin-top:6px}.cbar a{font-size:11px;color:var(--accent2);cursor:pointer;text-decoration:underline}</style>
       <div id="county"></div>
       <div class="cbar"><a id="cClear">Clear all</a><a id="cAll">Select all</a></div>
     </div>
+    </div>
+
+    <div class="card"><h2>What to count</h2>
 
     <label for="year">Data year (CBP)</label>
     <select id="year">
@@ -94,6 +109,9 @@ button:disabled{opacity:.55;cursor:wait}
       <label><input type="checkbox" value="260"> 1,000+</label>
     </div>
 
+    </div>
+
+    <div class="card"><h2>Display</h2>
     <label for="metric">Shade ZIPs by</label>
     <select id="metric">
       <option value="estab" selected>Establishments (count)</option>
@@ -104,21 +122,23 @@ button:disabled{opacity:.55;cursor:wait}
     </select>
 
 
+    </div>
+
     <button id="go">Load map</button>
     <div id="status"></div>
-    <style>.exp{display:flex;gap:8px;margin-top:8px}.exp button{margin:0;padding:8px;font-size:12px;background:var(--accent2)}</style>
+    <style>.exp{display:flex;gap:8px;margin-top:10px}.exp button{margin:0;padding:9px;font-size:12.5px;background:var(--accent2)}</style>
     <div class="exp"><button id="csvBtn" disabled>Download CSV</button><button id="pngBtn" disabled>Save map as PNG</button></div>
 
-    <style>#terr{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}#terr h3{font-size:12px;margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-    #terrZips{height:70px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+    <style>#terr .sub{margin-top:6px}
+    #terrZips{height:80px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12px}
     .trow{display:flex;gap:6px;margin-top:6px}.trow input[type=text]{flex:1}.trow input[type=color]{width:38px;padding:2px;height:34px}
     #terr button.add{background:var(--accent2);padding:9px;font-size:13px;margin-top:8px}
     #terrList{margin-top:10px;font-size:12px}.titem{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line)}
     .titem input[type=checkbox]{width:auto;margin:0}.titem .sw{width:22px;height:22px;padding:0;border:0;border-radius:50%;flex:none;cursor:pointer;background:none}
     .titem .sw::-webkit-color-swatch-wrapper{padding:0}.titem .sw::-webkit-color-swatch{border:0;border-radius:50%}.titem .nm{flex:1;cursor:pointer}.titem .nm small{display:block;color:var(--muted)}
     .titem .x{color:#a3261b;cursor:pointer;font-weight:700;padding:0 4px}</style>
-    <div id="terr">
-      <h3>Territory overlays</h3>
+    <div id="terr" class="card">
+      <h2>Territory overlays</h2>
       <p class="sub" style="margin-bottom:6px">Paste ZIP codes (any format — commas, spaces, lines, or a whole spreadsheet column). Each territory draws as an outline you can toggle.</p>
       <textarea id="terrZips" placeholder="92801, 92802 92804&#10;92805&#10;..."></textarea>
       <div class="trow"><input type="text" id="terrName" placeholder="Territory name (e.g. OC North package)"><input type="color" id="terrColor" value="#1f4e79"></div>
@@ -129,7 +149,7 @@ button:disabled{opacity:.55;cursor:wait}
     <div id="top"></div>
     <p class="small">Source: U.S. Census Bureau, County Business Patterns / ZIP Business Patterns (api.census.gov); ZIP boundaries are 2020 ZCTAs from Census TIGERweb. Population from ACS 5-year estimates. Areas with suppressed or missing data are shown in gray. CBP/ZBP exclude most self-employed/non-employer businesses, government, and farms. ZIP-level counts for narrow NAICS codes are often suppressed.</p>
   </aside>
-  <div id="map"></div>
+  <div id="map"><div id="toast"></div></div>
 </div>
 
 <script>
@@ -171,7 +191,15 @@ async function loadCounties(){
 function ringArea(coords){let a=0;const R=3958.8;for(let i=0,n=coords.length,j=n-1;i<n;j=i++){const[x1,y1]=coords[j],[x2,y2]=coords[i];a+=(x2-x1)*Math.PI/180*(2+Math.sin(y1*Math.PI/180)+Math.sin(y2*Math.PI/180));}return Math.abs(a*R*R/2);}
 function geoAreaSqMi(g){if(!g)return 0;const polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;let s=0;polys.forEach(p=>{p.forEach((ring,i)=>{s+=(i===0?1:-1)*ringArea(ring);});});return Math.max(s,0.01);}
 
-function setStatus(msg,err){const s=document.getElementById('status');s.textContent=msg;s.className=err?'err':'';}
+function setStatus(msg,kind){
+  if(kind===true)kind='err'; if(!kind)kind=/…$/.test(msg)?'busy':'ok';
+  const s=document.getElementById('status'), t=document.getElementById('toast');
+  if(!msg){s.className='';s.innerHTML='';t.className='';t.textContent='';return;}
+  const icon=kind==='busy'?'<span class="ic spin"></span>':kind==='err'?'<span class="ic">⚠️</span>':'<span class="ic">✅</span>';
+  s.className='show '+kind; s.innerHTML=icon+'<span></span>'; s.lastChild.textContent=msg;
+  t.className=kind; t.textContent=(kind==='err'?'Error: ':'')+msg;
+  if(kind==='ok'){clearTimeout(t._h);t._h=setTimeout(()=>{t.className='';},4000);}
+}
 
 async function censusGet(url){
   const r = await fetch(url);
@@ -316,7 +344,11 @@ async function run(){
     redrawTerritories();
     const have=data.filter(x=>x.d).length;
     setStatus(`${have.toLocaleString()} of ${data.length.toLocaleString()} ${res==='zip'?'ZIPs':'counties'} with data · NAICS ${naics} · ${res==='zip'?'ZBP':'CBP'} ${year}`);
-  }catch(e){console.error(e);setStatus(e.message,true);}
+  }catch(e){console.error(e);let m=e.message||String(e);
+    if(/Failed to fetch/i.test(m)) m='Could not reach the data service. Check your internet connection, then try again. (If you opened this file from a cloud preview, download it and open it in Chrome.)';
+    else if(/Census API 204|Unexpected response: $/i.test(m)) m='Census returned no data for that combination — try a broader NAICS code or a different year.';
+    else if(/Census API 4\d\d/.test(m)) m='Census API rejected the request: '+m.replace(/Census API \d+: /,'').replace(/<[^>]+>/g,'').slice(0,160);
+    setStatus(m,'err');}
   btn.disabled=false;
 }
 
