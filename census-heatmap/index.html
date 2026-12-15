@@ -114,7 +114,8 @@ button:disabled{opacity:.55;cursor:wait}
     .trow{display:flex;gap:6px;margin-top:6px}.trow input[type=text]{flex:1}.trow input[type=color]{width:38px;padding:2px;height:34px}
     #terr button.add{background:var(--accent2);padding:9px;font-size:13px;margin-top:8px}
     #terrList{margin-top:10px;font-size:12px}.titem{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line)}
-    .titem input[type=checkbox]{width:auto;margin:0}.titem .sw{width:12px;height:12px;border-radius:50%;flex:none}.titem .nm{flex:1;cursor:pointer}.titem .nm small{display:block;color:var(--muted)}
+    .titem input[type=checkbox]{width:auto;margin:0}.titem .sw{width:22px;height:22px;padding:0;border:0;border-radius:50%;flex:none;cursor:pointer;background:none}
+    .titem .sw::-webkit-color-swatch-wrapper{padding:0}.titem .sw::-webkit-color-swatch{border:0;border-radius:50%}.titem .nm{flex:1;cursor:pointer}.titem .nm small{display:block;color:var(--muted)}
     .titem .x{color:#a3261b;cursor:pointer;font-weight:700;padding:0 4px}</style>
     <div id="terr">
       <h3>Territory overlays</h3>
@@ -368,15 +369,16 @@ async function drawTerritory(t){
   }catch(e){ console.warn('union failed',e); shape = turf.featureCollection(feats.map(f=>turf.feature(f.geometry))); }
   // non-interactive so ZIP hover/click underneath still works; stats live in the sidebar list
   const layer=L.geoJSON(shape,{pane:'territory',renderer:terrRenderer,interactive:false,
-    style:{color:t.color,weight:3.5,opacity:.95,fillColor:t.color,fillOpacity:.05}});
+    style:{color:t.color,weight:3.5,opacity:.95,fillColor:t.color,fillOpacity:.22}});
   layer.addTo(map); terrLayers[t.id]=layer;
 }
 function renderTerrList(){
   const el=document.getElementById('terrList');
-  el.innerHTML=territories.map(t=>`<div class="titem" data-id="${t.id}"><input type="checkbox" ${t.on?'checked':''} title="Show / hide"><span class="sw" style="background:${t.color}"></span>
+  el.innerHTML=territories.map(t=>`<div class="titem" data-id="${t.id}"><input type="checkbox" ${t.on?'checked':''} title="Show / hide"><input type="color" class="sw" value="${t.color}" title="Change color">
     <span class="nm" title="Click to zoom">${t.name}<small>${t.zips.length} ZIPs${t.missing&&t.missing.length?` · ${t.missing.length} not found`:''}${lastRun?' · '+territoryStats(t):''}</small></span><span class="x" title="Remove">×</span></div>`).join('');
   el.querySelectorAll('.titem').forEach(row=>{const t=territories.find(x=>x.id===row.dataset.id);
-    row.querySelector('input').onchange=e=>{t.on=e.target.checked;saveTerr();drawTerritory(t);};
+    row.querySelector('input[type=checkbox]').onchange=e=>{t.on=e.target.checked;saveTerr();drawTerritory(t);};
+    row.querySelector('.sw').oninput=e=>{t.color=e.target.value;saveTerr();const l=terrLayers[t.id];if(l)l.setStyle({color:t.color,fillColor:t.color});};
     row.querySelector('.nm').onclick=()=>{const l=terrLayers[t.id];if(l)map.fitBounds(l.getBounds(),{padding:[20,20]});};
     row.querySelector('.x').onclick=()=>{if(terrLayers[t.id])map.removeLayer(terrLayers[t.id]);delete terrLayers[t.id];territories=territories.filter(x=>x!==t);saveTerr();renderTerrList();};});
 }
