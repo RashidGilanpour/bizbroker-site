@@ -161,6 +161,21 @@ button{letter-spacing:.005em}
       <button type="button" data-v="fsq"><b>Foursquare</b><small>Current listings<br>All storefronts, monthly refresh</small></button>
     </div>
 
+    <div class="sub-sec">
+    <label for="metric">Shade ZIPs by</label>
+    <select id="metric">
+      <option value="estab" selected>Businesses (count)</option>
+      <option value="perk">Businesses per 1,000 residents</option>
+      <option value="persqmi">Businesses per square mile</option>
+      <option value="emp">Employees (count)</option>
+      <option value="avgpay">Avg annual payroll per employee ($)</option>
+      <option value="opened12" class="fsqOnly" hidden>Opened in last 12 months</option>
+      <option value="closed12" class="fsqOnly" hidden>Closed in last 12 months</option>
+      <option value="net12" class="fsqOnly" hidden>Net change, last 12 months (opened − closed)</option>
+      <option value="churn" class="fsqOnly" hidden>Churn % (closed ÷ open)</option>
+    </select>
+    </div>
+
     <div id="countCard" class="sub-sec"><div class="sec-h"><span class="tag">Census</span>Industry &amp; size</div>
     <label for="year">Data year</label>
     <select id="year">
@@ -215,20 +230,6 @@ button{letter-spacing:.005em}
     <datalist id="fsqCats"></datalist>
     </div>
 
-    <div class="sub-sec">
-    <label for="metric">Shade ZIPs by</label>
-    <select id="metric">
-      <option value="estab" selected>Businesses (count)</option>
-      <option value="perk">Businesses per 1,000 residents</option>
-      <option value="persqmi">Businesses per square mile</option>
-      <option value="emp">Employees (count)</option>
-      <option value="avgpay">Avg annual payroll per employee ($)</option>
-      <option value="opened12" class="fsqOnly" hidden>Opened in last 12 months</option>
-      <option value="closed12" class="fsqOnly" hidden>Closed in last 12 months</option>
-      <option value="net12" class="fsqOnly" hidden>Net change, last 12 months (opened − closed)</option>
-      <option value="churn" class="fsqOnly" hidden>Churn % (closed ÷ open)</option>
-    </select>
-    </div>
     </div>
 
     <div class="actions">
