@@ -114,7 +114,7 @@ button:disabled{opacity:.55;cursor:wait}
     .trow{display:flex;gap:6px;margin-top:6px}.trow input[type=text]{flex:1}.trow input[type=color]{width:38px;padding:2px;height:34px}
     #terr button.add{background:var(--accent2);padding:9px;font-size:13px;margin-top:8px}
     #terrList{margin-top:10px;font-size:12px}.titem{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line)}
-    .titem input[type=checkbox]{width:auto;margin:0}.titem .sw{width:14px;height:14px;border-radius:3px;border:2px solid}.titem .nm{flex:1;cursor:pointer}.titem .nm small{display:block;color:var(--muted)}
+    .titem input[type=checkbox]{width:auto;margin:0}.titem .sw{width:12px;height:12px;border-radius:50%;flex:none}.titem .nm{flex:1;cursor:pointer}.titem .nm small{display:block;color:var(--muted)}
     .titem .x{color:#a3261b;cursor:pointer;font-weight:700;padding:0 4px}</style>
     <div id="terr">
       <h3>Territory overlays</h3>
@@ -246,7 +246,7 @@ async function fetchZCTAs(areaFeatures,generalize){
     if(!(g.features&&g.features.length===1000)) break; offset+=1000; if(offset>20000) break;
   }
   const keep=feats.filter(f=>{if(!f.geometry)return false;const lat=+f.properties.INTPTLAT,lon=+f.properties.INTPTLON;const pt=(isFinite(lat)&&isFinite(lon))?[lon,lat]:centroidOf(f.geometry);const a=areaFeatures.find(a=>pointInGeom(pt,a.geometry));if(a)f.properties.county=a.properties.name;return !!a;});
-  keep.forEach(f=>{f.id=f.properties.ZCTA5;f.properties.name='ZIP '+f.properties.ZCTA5;f.properties.sqmi=geoAreaSqMi(f.geometry);zctaGeom[f.id]=f;});
+  keep.forEach(f=>{f.id=f.properties.ZCTA5;f.properties.name='ZIP '+f.properties.ZCTA5;f.properties.sqmi=geoAreaSqMi(f.geometry);});
   return keep;
 }
 
@@ -331,19 +331,20 @@ document.getElementById('go').onclick=run;
 // ---------- Territory overlays ----------
 map.createPane('territory'); map.getPane('territory').style.zIndex=450;
 const terrRenderer=L.canvas({pane:'territory'});
-const zctaGeom={};           // zip -> GeoJSON feature (geometry cache, filled by county loads and by-ID fetches)
+const zctaGeom={};           // zip -> simplified feature from county loads (heat map only)
+const zctaFull={};           // zip -> full-precision feature for territory merging (edges must match exactly)
 let territories=[]; try{territories=JSON.parse(localStorage.getItem('territories')||'[]');}catch(e){}
 const terrLayers={};
 function saveTerr(){try{localStorage.setItem('territories',JSON.stringify(territories));}catch(e){}}
 function parseZips(txt){return [...new Set((txt.match(/\b\d{5}\b/g)||[]))];}
 async function fetchZCTAsByIds(zips){
-  const need=zips.filter(z=>!zctaGeom[z]); if(!need.length) return;
+  const need=zips.filter(z=>!zctaFull[z]); if(!need.length) return;
   const base='https://tigerweb.geo.census.gov/arcgis/rest/services/Census2020/tigerWMS_Census2020/MapServer/84/query';
   for(let i=0;i<need.length;i+=80){
     const chunk=need.slice(i,i+80);
-    const p=new URLSearchParams({where:`ZCTA5 IN (${chunk.map(z=>"'"+z+"'").join(',')})`,outFields:'ZCTA5',outSR:'4326',f:'geojson',geometryPrecision:'5',maxAllowableOffset:'0.0004'});
+    const p=new URLSearchParams({where:`ZCTA5 IN (${chunk.map(z=>"'"+z+"'").join(',')})`,outFields:'ZCTA5',outSR:'4326',f:'geojson',geometryPrecision:'6'});
     const r=await fetch(base+'?'+p.toString()); if(!r.ok) throw new Error('TIGERweb '+r.status);
-    const g=await r.json(); (g.features||[]).forEach(f=>{if(f.geometry){f.id=f.properties.ZCTA5;zctaGeom[f.id]=f;}});
+    const g=await r.json(); (g.features||[]).forEach(f=>{if(f.geometry){f.id=f.properties.ZCTA5;zctaFull[f.id]=f;}});
   }
 }
 function territoryStats(t){
@@ -355,11 +356,16 @@ async function drawTerritory(t){
   if(terrLayers[t.id]){map.removeLayer(terrLayers[t.id]);delete terrLayers[t.id];}
   if(!t.on) return;
   try{ await fetchZCTAsByIds(t.zips); }catch(e){ setStatus('Territory boundaries: '+e.message,true); return; }
-  const feats=t.zips.map(z=>zctaGeom[z]).filter(Boolean); t.missing=t.zips.filter(z=>!zctaGeom[z]);
+  const feats=t.zips.map(z=>zctaFull[z]).filter(Boolean); t.missing=t.zips.filter(z=>!zctaFull[z]);
   if(!feats.length) return;
   let shape;
-  try{ shape = feats.length===1 ? feats[0] : turf.union(turf.featureCollection(feats.map(f=>turf.feature(f.geometry)))); }
-  catch(e){ shape = turf.featureCollection(feats.map(f=>turf.feature(f.geometry))); }   // fallback: individual outlines
+  try{
+    shape = feats.length===1 ? turf.feature(feats[0].geometry) : turf.union(turf.featureCollection(feats.map(f=>turf.feature(f.geometry))));
+    // drop sliver holes left by near-coincident edges (anything under ~0.02 sq mi)
+    const clean=poly=>[poly[0],...poly.slice(1).filter(h=>turf.area(turf.polygon([h]))>50000)];
+    if(shape.geometry.type==='Polygon') shape.geometry.coordinates=clean(shape.geometry.coordinates);
+    else if(shape.geometry.type==='MultiPolygon') shape.geometry.coordinates=shape.geometry.coordinates.filter(p=>turf.area(turf.polygon([p[0]]))>50000).map(clean);
+  }catch(e){ console.warn('union failed',e); shape = turf.featureCollection(feats.map(f=>turf.feature(f.geometry))); }
   // non-interactive so ZIP hover/click underneath still works; stats live in the sidebar list
   const layer=L.geoJSON(shape,{pane:'territory',renderer:terrRenderer,interactive:false,
     style:{color:t.color,weight:3.5,opacity:.95,fillColor:t.color,fillOpacity:.05}});
@@ -367,7 +373,7 @@ async function drawTerritory(t){
 }
 function renderTerrList(){
   const el=document.getElementById('terrList');
-  el.innerHTML=territories.map(t=>`<div class="titem" data-id="${t.id}"><input type="checkbox" ${t.on?'checked':''} title="Show / hide"><span class="sw" style="border-color:${t.color};background:${t.color}22"></span>
+  el.innerHTML=territories.map(t=>`<div class="titem" data-id="${t.id}"><input type="checkbox" ${t.on?'checked':''} title="Show / hide"><span class="sw" style="background:${t.color}"></span>
     <span class="nm" title="Click to zoom">${t.name}<small>${t.zips.length} ZIPs${t.missing&&t.missing.length?` · ${t.missing.length} not found`:''}${lastRun?' · '+territoryStats(t):''}</small></span><span class="x" title="Remove">×</span></div>`).join('');
   el.querySelectorAll('.titem').forEach(row=>{const t=territories.find(x=>x.id===row.dataset.id);
     row.querySelector('input').onchange=e=>{t.on=e.target.checked;saveTerr();drawTerritory(t);};
