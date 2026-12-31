@@ -190,11 +190,8 @@ button{letter-spacing:.005em}
       <option value="churn" class="fsqOnly" hidden>Churn % (closed ÷ open)</option>
     </select>
     <div id="countCard" class="sub-sec"><div class="sec-h"><span class="tag">Census</span>Industry &amp; size</div>
-    <label for="year">Data year</label>
-    <select id="year">
-      <option value="2023" selected>2023</option><option value="2022">2022</option><option value="2021">2021</option>
-      <option value="2020">2020</option><option value="2019">2019</option><option value="2018">2018</option><option value="2017">2017</option>
-    </select>
+    <select id="year" style="display:none"><option value="2023" selected>2023</option></select>
+    <p class="hint" style="margin:0 0 8px">Latest Census ZIP Business Patterns data (2023)</p>
     <label for="sector">Industry (NAICS sector)</label>
     <select id="sector">
       <option value="00" selected>All industries</option>
@@ -278,6 +275,7 @@ button{letter-spacing:.005em}
 // ---------- Config ----------
 const CENSUS_KEY='88daa7f8151a2e0c901534dffea9f3bd9cbf7b41';   // free key from api.census.gov/data/key_signup.html
 const CREDIT='';
+const CENSUS_YEAR=2023;   // latest ZIP Business Patterns year, stored on the site in data/census/ (rebuild with scripts/build_census.py when Census publishes a new year)
 const FSQ_DATA_URL='data/fsq/{STATE}.json';   // where the monthly Foursquare counts live on the site, {STATE} = 2-letter code (CA, TX...)
 const ABBR={'01':'AL','02':'AK','04':'AZ','05':'AR','06':'CA','08':'CO','09':'CT','10':'DE','11':'DC','12':'FL','13':'GA','15':'HI','16':'ID','17':'IL','18':'IN','19':'IA','20':'KS','21':'KY','22':'LA','23':'ME','24':'MD','25':'MA','26':'MI','27':'MN','28':'MS','29':'MO','30':'MT','31':'NE','32':'NV','33':'NH','34':'NJ','35':'NM','36':'NY','37':'NC','38':'ND','39':'OH','40':'OK','41':'OR','42':'PA','44':'RI','45':'SC','46':'SD','47':'TN','48':'TX','49':'UT','50':'VT','51':'VA','53':'WA','54':'WV','55':'WI','56':'WY'};                                                 // optional footer credit on exported PNGs, e.g. 'yoursite.com'
 
@@ -379,14 +377,46 @@ async function fetchZBPClass(year,naics,size,key){
   for(let i=1;i<rows.length;i++){const r=rows[i];out[r[iZ]]={name:'ZIP '+r[iZ],estab:+r[iE]||0,emp:+r[iM]||0,pay:(+r[iP]||0)*1000};}
   return zbpCache[ck]=out;
 }
-async function fetchZBP(year,naics,key,sizes){
+// Stored Census data (data/census/), built from the Census bulk files: the map no longer waits on the live Census API
+const zbpStore={};
+async function loadGz(url){
+  const r=await fetch(url); if(!r.ok) throw new Error(url+' '+r.status);
+  // Pages may hand back the .gz already decoded; check the gzip magic bytes before decompressing
+  const buf=new Uint8Array(await r.arrayBuffer());
+  if(buf[0]===0x1f&&buf[1]===0x8b){ return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+const SIZE_ORDER=['210','220','230','241','242','251','252','254','260'];
+function naicsKey(n){n=String(n).trim();return /^\d\d-\d\d$/.test(n)?n:(n.replace(/\D/g,'')||'00');}
+async function fetchZBP(year,naics,key,sizes,state){
+  const st=ABBR[state];
+  try{
+    if(!st) throw new Error('no state');
+    const ck=year+'|'+st;
+    if(!zbpStore[ck]) zbpStore[ck]=loadGz(`data/census/zbp/${year}/${st}.json.gz`);
+    const d=await zbpStore[ck]; const k=naicsKey(naics), out={};
+    const idx=sizes.map(sz=>SIZE_ORDER.indexOf(sz)).filter(i=>i>=0);
+    for(const z in d.z){ const row=d.z[z][k]; if(!row) continue;
+      if(k==='00'){ const sz=row.slice(3); const est=idx.length?idx.reduce((a,i)=>a+sz[i],0):row[0];
+        out[z]={name:'ZIP '+z,estab:est,emp:idx.length?0:row[1],pay:idx.length?0:row[2]}; }
+      else { const sz=row.slice(1); out[z]={name:'ZIP '+z,estab:idx.length?idx.reduce((a,i)=>a+sz[i],0):row[0],emp:0,pay:0}; } }
+    return out;
+  }catch(e){ console.warn('Stored Census data unavailable, using live API',e); return fetchZBPLive(year,naics,key,sizes); }
+}
+let zipPopStore=null;
+async function fetchZipPop(key){
+  try{ if(!zipPopStore) zipPopStore=loadGz('data/census/zcta-pop.json.gz'); return (await zipPopStore).pop; }
+  catch(e){ zipPopStore=null; console.warn('Stored population unavailable, using live API',e); return fetchZipPopLive(key); }
+}
+// Live API fallbacks (used only if a stored file fails to load)
+async function fetchZBPLive(year,naics,key,sizes){
   if(!sizes.length) return fetchZBPClass(year,naics,'001',key);
   const parts=await Promise.all(sizes.map(sz=>fetchZBPClass(year,naics,sz,key)));
   const out={};
   parts.forEach(p=>{for(const z in p){const d=p[z];if(!out[z])out[z]={name:d.name,estab:0,emp:0,pay:0};out[z].estab+=d.estab;out[z].emp+=d.emp;out[z].pay+=d.pay;}});
   return out;
 }
-async function fetchZipPop(key){
+async function fetchZipPopLive(key){
   if(zpopCache.all) return zpopCache.all;
   const url=`https://api.census.gov/data/2023/acs/acs5?get=B01003_001E&for=zip%20code%20tabulation%20area:*&key=${key}`;
   const rows=await censusGet(url); const h=rows[0]; const iZ=h.findIndex(x=>/zip/i.test(x)), iV=h.indexOf('B01003_001E'); const out={};
@@ -566,7 +596,7 @@ function colorFor(v,breaks){if(v==null||isNaN(v)||(v<=0&&!ALLOW_NEG))return '#d9
 
 async function run(){
   const btn=document.getElementById('go');btn.disabled=true;
-  const state=stateSel.value, year=+document.getElementById('year').value, sector=document.getElementById('sector').value,
+  const state=stateSel.value, year=CENSUS_YEAR, sector=document.getElementById('sector').value,
         naicsIn=document.getElementById('naics').value.trim(), metric=document.getElementById('metric').value, key=CENSUS_KEY;
   const naics = naicsIn || sector;
   try{localStorage.setItem('cbpmap',JSON.stringify({source:document.getElementById('source').value,state,year,sector,naics:naicsIn,metric,res:document.getElementById('res').value}));}catch(e){}
@@ -580,14 +610,14 @@ async function run(){
     if(res==='zip'){
       if(!state) throw new Error('Choose a state first, then pick one or more counties.');
       const area = countiesGeo.features.filter(f=> countyFips ? countyFips.includes(f.id) : f.id.startsWith(state));
-      setStatus('Fetching ZIP Business Patterns data (all US ZIPs, cached)…');
+      setStatus('Loading ZIP Business Patterns data…');
       const sizes=[...document.querySelectorAll('#sizes input:checked')].map(i=>i.value);
       if(document.getElementById('source').value==='fsq'){
         if(!(fsqRows && (fsqLoadedState===state || fsqLoadedState==='manual'))) await ensureFsqData(state);
         if(!fsqRows) throw new Error('No Foursquare data for this state yet. Pick the counts file manually, or run the monthly data build.');
         cbp=fsqCounts(); pop=await fetchZipPop(key);
       } else {
-        [cbp,pop] = await Promise.all([fetchZBP(year,naics,key,sizes), fetchZipPop(key)]);
+        [cbp,pop] = await Promise.all([fetchZBP(year,naics,key,sizes,state), fetchZipPop(key)]);
       }
       feats = await fetchZCTAs(area, !countyFips || countyFips.length>4);
       if(!feats.length) throw new Error('No ZIP boundaries returned for that area.');
