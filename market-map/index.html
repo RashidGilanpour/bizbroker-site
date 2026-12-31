@@ -50,8 +50,6 @@ button:hover{filter:brightness(1.07)}button:active{transform:translateY(1px)}but
 #status.err{background:#fbe9e7;border-left-color:#c62828;color:#8a1c14;font-weight:600}
 #status .ic{flex:none;width:16px;height:16px;margin-top:1px}
 .spin{border:2px solid #c9d7e6;border-top-color:var(--accent2);border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
-#toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:1000;max-width:70%;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.2);display:none;pointer-events:none}
-#toast.busy{display:block;background:var(--navy);color:#fff}#toast.ok{display:block;background:#2e7d32;color:#fff}#toast.err{display:block;background:#c62828;color:#fff}
 #legend{position:absolute;right:14px;bottom:24px;z-index:900;font-size:12.5px;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px -8px rgba(0,0,0,.25);display:none;min-width:190px}
 #legend.show{display:block}#legend .row{display:flex;align-items:center;gap:9px;margin:3px 0}#legend .sw{width:22px;height:13px;border-radius:3px;border:1px solid rgba(0,0,0,.08)}
 #top:empty{display:none}
@@ -260,7 +258,7 @@ button{letter-spacing:.005em}
 
     <p class="small">Sources: U.S. Census Bureau County / ZIP Code Business Patterns and ACS 5-year population (api.census.gov); Foursquare Open Source Places (Apache 2.0); ZIP boundaries are 2020 ZCTAs from Census cartographic boundary files. Gray = suppressed or no data. Census counts cover employer businesses only; Foursquare counts all listed storefronts. A place with several Foursquare categories is counted in each.</p>
   </aside>
-  <div id="map"><div id="toast"></div><div id="status"></div></div>
+  <div id="map"><div id="status"></div></div>
   <aside id="right">
     <div class="rhd"><h3>Analysis</h3><span id="rsub" class="hint">Load a map to see results</span></div>
     <div id="legend" class="rcard"></div>
@@ -315,12 +313,10 @@ function geoAreaSqMi(g){if(!g)return 0;const polys=g.type==='Polygon'?[g.coordin
 
 function setStatus(msg,kind){
   if(kind===true)kind='err'; if(!kind)kind=/…$/.test(msg)?'busy':'ok';
-  const s=document.getElementById('status'), t=document.getElementById('toast');
-  if(!msg){s.className='';s.innerHTML='';t.className='';t.textContent='';return;}
+  const s=document.getElementById('status');
+  if(!msg){s.className='';s.innerHTML='';return;}
   const icon=kind==='busy'?'<span class="ic spin"></span>':kind==='err'?'<span class="ic">⚠️</span>':'<span class="ic">✅</span>';
   s.className='show '+kind; s.innerHTML=icon+'<span></span>'; s.lastChild.textContent=msg;
-  t.className=kind; t.textContent=(kind==='err'?'Error: ':'')+msg;
-  if(kind==='ok'){clearTimeout(t._h);t._h=setTimeout(()=>{t.className='';},4000);}
 }
 
 async function censusGet(url){
