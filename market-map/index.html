@@ -150,7 +150,7 @@ button{letter-spacing:.005em}
       <h1><span class="dot"></span>Business Market Map</h1>
       <h2 class="tagline">See where businesses are, and where they're moving</h2>
       <p class="sub">ZIP-by-ZIP counts of businesses for any county in the U.S., from official Census data or current Foursquare listings. Filter by industry and size, shade by density or by what opened and closed in the last year, and overlay your own territories.</p>
-      <div class="chips"><span>Census ZBP 2017–2023</span><span>Foursquare OS Places</span><span>2020 ZCTA boundaries</span></div>
+      <div class="chips"><span>Census ZBP 2023</span><span>Foursquare OS Places</span><span>2020 ZCTA boundaries</span></div>
     </header>
 
     <select id="res" style="display:none"><option value="zip" selected>ZIP code (ZCTA)</option></select>
@@ -169,8 +169,8 @@ button{letter-spacing:.005em}
     <label>Data source</label>
     <select id="source" style="display:none"><option value="census" selected>Census</option><option value="fsq">Foursquare</option></select>
     <div class="seg" id="sourceSeg">
-      <button type="button" data-v="census" class="on"><b>Census ZBP</b><small>Official counts<br>Employer firms, 18-month lag</small></button>
-      <button type="button" data-v="fsq"><b>Foursquare</b><small>Current listings<br>All storefronts, monthly refresh</small></button>
+      <button type="button" data-v="census" class="on"><b>Census ZBP</b><small>Official counts</small><small>Employer businesses only</small><small>Counted March 2023</small></button>
+      <button type="button" data-v="fsq"><b>Foursquare</b><small>Current listings</small><small>All storefronts</small><small>Refreshed monthly</small></button>
     </div>
     <button id="go"><span class="ico">&#9654;</span>Load Map</button>
     </div>
@@ -190,7 +190,7 @@ button{letter-spacing:.005em}
     </select>
     <div id="countCard" class="sub-sec"><div class="sec-h"><span class="tag">Census</span>Industry &amp; size</div>
     <select id="year" style="display:none"><option value="2023" selected>2023</option></select>
-    <p class="hint" style="margin:0 0 8px">Latest Census ZIP Business Patterns data (2023)</p>
+    <p class="hint" style="margin:0 0 8px">Latest Census data: counted March 2023 (2024 not yet published)</p>
     <label for="sector">Industry (NAICS sector)</label>
     <select id="sector">
       <option value="00" selected>All industries</option>
