@@ -258,7 +258,7 @@ button{letter-spacing:.005em}
       <div id="terrList"></div>
     </div>
 
-    <p class="small">Sources: U.S. Census Bureau County / ZIP Code Business Patterns and ACS 5-year population (api.census.gov); Foursquare Open Source Places (Apache 2.0); ZIP boundaries are 2020 ZCTAs from Census TIGERweb. Gray = suppressed or no data. Census counts cover employer businesses only; Foursquare counts all listed storefronts. A place with several Foursquare categories is counted in each.</p>
+    <p class="small">Sources: U.S. Census Bureau County / ZIP Code Business Patterns and ACS 5-year population (api.census.gov); Foursquare Open Source Places (Apache 2.0); ZIP boundaries are 2020 ZCTAs from Census cartographic boundary files. Gray = suppressed or no data. Census counts cover employer businesses only; Foursquare counts all listed storefronts. A place with several Foursquare categories is counted in each.</p>
   </aside>
   <div id="map"><div id="toast"></div></div>
   <aside id="right">
@@ -456,7 +456,22 @@ async function tigerQuery(base,params,detail=[null]){
   }
   throw lastErr;
 }
+// Stored ZIP boundaries (data/census/zcta/{ST}.json.gz, Census 2020 cartographic boundaries), tagged with their counties and city
+const zctaStore={};
+function loadZctaState(st){ if(!zctaStore[st]) zctaStore[st]=loadGz(`data/census/zcta/${st}.json.gz`).catch(e=>{delete zctaStore[st];throw e;}); return zctaStore[st]; }
 async function fetchZCTAsUncached(areaFeatures,generalize){
+  try{
+    setStatus('Loading ZIP boundaries…');
+    const sts=[...new Set(areaFeatures.map(f=>ABBR[f.id.slice(0,2)]).filter(Boolean))];
+    const files=await Promise.all(sts.map(loadZctaState));
+    const byId=Object.fromEntries(areaFeatures.map(f=>[f.id,f])), seen=new Set(), keep=[];
+    files.forEach(fc=>fc.features.forEach(src=>{const a=byId[src.properties.county]; if(!a||seen.has(src.id)) return; seen.add(src.id);
+      if(src.properties.city && !zipCity[src.id]) zipCity[src.id]=src.properties.city;
+      keep.push({type:'Feature',id:src.id,geometry:src.geometry,properties:{ZCTA5:src.id,name:'ZIP '+src.id,county:a.properties.name,sqmi:geoAreaSqMi(src.geometry)}});}));
+    return keep;
+  }catch(e){ console.warn('Stored ZIP boundaries unavailable, using live Census service',e); return fetchZCTAsLive(areaFeatures,generalize); }
+}
+async function fetchZCTAsLive(areaFeatures,generalize){
   // areaFeatures: county features defining the area. Query TIGERweb by envelope, then keep ZCTAs whose centroid falls inside.
   const bb=[180,90,-180,-90];areaFeatures.forEach(f=>{const b=bboxOf(f.geometry);bb[0]=Math.min(bb[0],b[0]);bb[1]=Math.min(bb[1],b[1]);bb[2]=Math.max(bb[2],b[2]);bb[3]=Math.max(bb[3],b[3]);});
   const base='https://tigerweb.geo.census.gov/arcgis/rest/services/Census2020/tigerWMS_Census2020/MapServer/84/query';
@@ -715,7 +730,11 @@ const terrLayers={};
 function saveTerr(){try{localStorage.setItem('territories',JSON.stringify(territories));}catch(e){}}
 function parseZips(txt){return [...new Set((txt.match(/\b\d{5}\b/g)||[]))];}
 async function fetchZCTAsByIds(zips){
-  const need=zips.filter(z=>!zctaFull[z]); if(!need.length) return;
+  let need=zips.filter(z=>!zctaFull[z]); if(!need.length) return;
+  // Stored boundaries first: the selected state's file, then any state already loaded
+  try{ const st=ABBR[stateSel.value]; if(st) await loadZctaState(st); }catch(e){}
+  for(const st in zctaStore){ try{ const fc=await zctaStore[st]; fc.features.forEach(f=>{ if(need.includes(f.id)&&!zctaFull[f.id]) zctaFull[f.id]={type:'Feature',id:f.id,properties:{ZCTA5:f.id},geometry:f.geometry}; }); }catch(e){} }
+  need=need.filter(z=>!zctaFull[z]); if(!need.length) return;
   const base='https://tigerweb.geo.census.gov/arcgis/rest/services/Census2020/tigerWMS_Census2020/MapServer/84/query';
   for(let i=0;i<need.length;i+=25){
     const chunk=need.slice(i,i+25);
